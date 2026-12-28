@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AudioLines,
   Captions,
   Clapperboard,
   Drama,
   FileText,
-  Heart,
   Languages,
   Mic,
   Music2,
@@ -18,13 +17,11 @@ import { useAuth } from "../lib/auth";
 import {
   fetchPopularGenerations,
   fetchReviews,
-  incrementPlayCount,
-  initialsOf,
   isSupabaseConfigured,
-  toggleLike,
   type Generation,
   type Review,
 } from "../lib/supabase";
+import { Avatar, VoiceCard } from "./VoiceCard";
 
 interface LandingProps {
   navigate: (path: string) => void;
@@ -96,116 +93,13 @@ const FAQS = [
   },
   {
     q: "Are my generated voices public?",
-    a: "No. Every voice you create is private by default. It only appears in Most Popular User Voices if you switch it to public in your History.",
+    a: "Voices you create while signed in are public by default, so they can appear in Most Popular User Voices and the voice library. You can switch any voice to private in your History at any time.",
   },
   {
     q: "Can I use the audio commercially?",
     a: "You are responsible for how you use generated audio, including your platform's AI-content disclosure rules. Always disclose AI-generated voice where a platform asks.",
   },
 ];
-
-const Avatar: React.FC<{ name: string; url?: string | null; size?: string }> = ({
-  name,
-  url,
-  size = "h-9 w-9 text-xs",
-}) =>
-  url ? (
-    <img
-      src={url}
-      alt=""
-      className={`${size} shrink-0 rounded-full object-cover`}
-    />
-  ) : (
-    <span
-      className={`${size} flex shrink-0 items-center justify-center rounded-full bg-zinc-800 font-semibold text-zinc-200`}
-      aria-hidden="true"
-    >
-      {initialsOf(name)}
-    </span>
-  );
-
-const PopularCard: React.FC<{
-  item: Generation;
-  navigate: (path: string) => void;
-}> = ({ item, navigate }) => {
-  const { user } = useAuth();
-  const [liked, setLiked] = useState(Boolean(item.likedByMe));
-  const [likeCount, setLikeCount] = useState(item.like_count);
-  const [playCount, setPlayCount] = useState(item.play_count);
-  const countedRef = useRef(false);
-  const creator = item.profiles?.display_name || "Voice-Maker user";
-
-  const handlePlay = () => {
-    if (countedRef.current) return;
-    countedRef.current = true;
-    setPlayCount((count) => count + 1);
-    void incrementPlayCount(item.id);
-  };
-
-  const handleLike = async () => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-    const next = !liked;
-    setLiked(next);
-    setLikeCount((count) => count + (next ? 1 : -1));
-    try {
-      await toggleLike(user.id, item.id, liked);
-    } catch {
-      setLiked(liked);
-      setLikeCount(item.like_count);
-    }
-  };
-
-  return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-zinc-800 bg-[#101013] p-4">
-      <div className="flex items-center gap-2.5">
-        <Avatar name={creator} url={item.profiles?.avatar_url} />
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-zinc-100">
-            {creator}
-          </span>
-          <span className="block truncate text-[11px] text-zinc-500">
-            {item.voice}
-            {item.expression ? ` · ${item.expression}` : ""}
-          </span>
-        </span>
-      </div>
-      <h3 className="mt-3 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-zinc-50">
-        {item.title}
-      </h3>
-      {item.audioUrl ? (
-        <audio
-          controls
-          preload="none"
-          src={item.audioUrl}
-          onPlay={handlePlay}
-          className="mt-3 h-9 w-full"
-          aria-label={`Play ${item.title}`}
-        />
-      ) : (
-        <p className="mt-3 text-xs text-zinc-500">Audio unavailable.</p>
-      )}
-      <div className="mt-3 flex items-center justify-between text-xs text-zinc-400">
-        <span className="inline-flex items-center gap-1">
-          <Play className="h-3.5 w-3.5" /> {playCount}
-        </span>
-        <button
-          type="button"
-          onClick={handleLike}
-          aria-pressed={liked}
-          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 transition-colors hover:bg-zinc-800 ${
-            liked ? "text-rose-400" : "text-zinc-400"
-          }`}
-        >
-          <Heart className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} />{" "}
-          {likeCount}
-        </button>
-      </div>
-    </article>
-  );
-};
 
 export const Landing: React.FC<LandingProps> = ({ navigate }) => {
   const { user, displayName, signOut } = useAuth();
@@ -219,7 +113,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
     const load = async (attempt: number): Promise<void> => {
       const [popularResult, reviewsResult] = await Promise.allSettled([
         fetchPopularGenerations(user?.id),
-        fetchReviews(),
+        fetchReviews(6),
       ]);
       if (cancelled) return;
       if (popularResult.status === "fulfilled") setPopular(popularResult.value);
@@ -476,11 +370,26 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               one while signed in and it appears here automatically.
             </p>
             {popular.length > 0 ? (
-              <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {popular.map((item) => (
-                  <PopularCard key={item.id} item={item} navigate={navigate} />
-                ))}
-              </div>
+              <>
+                <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                  {popular.map((item) => (
+                    <VoiceCard key={item.id} item={item} navigate={navigate} />
+                  ))}
+                </div>
+                <div className="mt-8 text-center">
+                  <a
+                    href="/voices"
+                    onClick={go("/voices")}
+                    className="inline-block rounded-xl border border-zinc-700 px-6 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500"
+                  >
+                    View all voices
+                  </a>
+                  <p className="mt-2 text-xs text-zinc-500">
+                    Only the top 5 live here — browse and search the full
+                    library on its own page.
+                  </p>
+                </div>
+              </>
             ) : (
               <div className="mt-9 rounded-2xl border border-dashed border-zinc-700 p-8 text-center">
                 <AudioLines className="mx-auto h-7 w-7 text-zinc-500" />
@@ -490,7 +399,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                 <p className="mx-auto mt-1 max-w-md text-sm text-zinc-500">
                   {loadError
                     ? "Community voices could not be loaded right now. Please try again later."
-                    : "Create a voice, switch it to public in your History, and it can appear here for everyone to hear."}
+                    : "Create a voice while signed in and it appears here automatically for everyone to hear."}
                 </p>
                 <a
                   href="/app"
@@ -562,8 +471,8 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                   No reviews yet.
                 </p>
                 <p className="mx-auto mt-1 max-w-md text-sm text-zinc-500">
-                  After creating 20 voices, signed-in users are invited to
-                  leave the first reviews here.
+                  Signed-in users are invited to leave a review after their
+                  first voice, and the latest reviews appear here.
                 </p>
               </div>
             )}

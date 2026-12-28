@@ -12,6 +12,7 @@ import { AICopilot } from "./components/AICopilot";
 import { PrivacyPolicy } from "./components/PrivacyPolicy";
 import { AudioHistory, CloudAudioHistory } from "./components/AudioHistory";
 import { Landing } from "./components/Landing";
+import { VoicesPage } from "./components/VoicesPage";
 import { AuthPage } from "./components/AuthPage";
 import { ReviewModal } from "./components/ReviewModal";
 import { AuthProvider, useAuth } from "./lib/auth";
@@ -737,6 +738,7 @@ function Router() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  if (path === "/voices") return <VoicesPage navigate={navigate} />;
   if (path === "/login") return <AuthPage mode="login" navigate={navigate} />;
   if (path === "/signup")
     return <AuthPage mode="signup" navigate={navigate} />;

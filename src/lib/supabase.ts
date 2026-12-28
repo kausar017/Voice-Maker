@@ -143,13 +143,101 @@ export async function fetchPopularGenerations(
   return rows;
 }
 
-export async function fetchReviews(): Promise<Review[]> {
+export type PublicVoicesSort = "popular" | "newest";
+
+export interface PublicVoicesPage {
+  rows: Generation[];
+  total: number;
+  hasMore: boolean;
+}
+
+/**
+ * One server-side page of public voices for the /voices gallery.
+ * Signed audio URLs are created only for the rows on this page, so the
+ * home page and gallery stay fast no matter how many voices exist.
+ */
+export async function fetchPublicVoicesPage(options: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  sort?: PublicVoicesSort;
+  currentUserId?: string;
+}): Promise<PublicVoicesPage> {
+  const page = Math.max(0, options.page ?? 0);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  if (!supabase) return { rows: [], total: 0, hasMore: false };
+
+  const term = (options.search ?? "")
+    .trim()
+    .replace(/[%_,()\\"]/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 80);
+
+  let query = supabase
+    .from("generations")
+    .select("*, profiles!generations_user_id_fkey(display_name, avatar_url)", {
+      count: "exact",
+    })
+    .eq("is_public", true);
+
+  if (term) {
+    // Creator-name matches need profile ids first; title/script/voice
+    // matches are filtered directly on generations.
+    const { data: creators } = await supabase
+      .from("profiles")
+      .select("id")
+      .ilike("display_name", `%${term}%`)
+      .limit(50);
+    const filters = [
+      `title.ilike.%${term}%`,
+      `script_excerpt.ilike.%${term}%`,
+      `voice.ilike.%${term}%`,
+    ];
+    const creatorIds = (creators ?? []).map((creator) => creator.id);
+    if (creatorIds.length > 0) {
+      filters.push(`user_id.in.(${creatorIds.join(",")})`);
+    }
+    query = query.or(filters.join(","));
+  }
+
+  if (options.sort === "newest") {
+    query = query.order("created_at", { ascending: false });
+  } else {
+    query = query
+      .order("play_count", { ascending: false })
+      .order("like_count", { ascending: false })
+      .order("created_at", { ascending: false });
+  }
+
+  const from = page * pageSize;
+  const { data, error, count } = await query.range(from, from + pageSize - 1);
+  if (error) throw error;
+
+  let rows = await attachSignedUrls((data ?? []) as Generation[]);
+  if (options.currentUserId && rows.length > 0) {
+    const { data: likes } = await supabase
+      .from("likes")
+      .select("generation_id")
+      .eq("user_id", options.currentUserId)
+      .in(
+        "generation_id",
+        rows.map((row) => row.id),
+      );
+    const liked = new Set((likes ?? []).map((like) => like.generation_id));
+    rows = rows.map((row) => ({ ...row, likedByMe: liked.has(row.id) }));
+  }
+
+  const total = count ?? rows.length;
+  return { rows, total, hasMore: from + rows.length < total };
+}
+
+export async function fetchReviews(limit = 6): Promise<Review[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("reviews")
     .select("*, profiles!reviews_user_id_fkey(display_name, avatar_url)")
     .order("created_at", { ascending: false })
-    .limit(12);
+    .limit(Math.min(50, Math.max(1, limit)));
   if (error) throw error;
   return (data ?? []) as Review[];
 }
