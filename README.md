@@ -22,14 +22,13 @@ Voice-Maker is an AI-powered voice studio for turning text into speech, built fo
 - Express server for local development and API routing
 - Netlify Functions for deployed API endpoints
 - Google Gemini APIs for speech and music workflows
-- OpenAI APIs for the Ask AI assistant (chat, image analysis and generation, transcription, spoken replies)
+- Google Gemini API for the Ask AI assistant too (chat, image analysis and generation, transcription, spoken replies) — same GEMINI_API_KEY as speech
 - IndexedDB for local audio history
 
 ## Requirements
 
 - Node.js and npm
 - A Google Gemini API key for speech and music features (Paid Tier 1 or higher if you want My Voice cloning; the free tier cannot clone voices)
-- An OpenAI API key for the Ask AI assistant
 
 ## Getting Started
 
@@ -39,14 +38,13 @@ Voice-Maker is an AI-powered voice studio for turning text into speech, built fo
    npm install
    ```
 
-2. Create a `.env` file in the project root and add your API keys:
+2. Create a `.env` file in the project root and add your API key:
 
    ```env
    GEMINI_API_KEY=your_gemini_api_key
-   OPENAI_API_KEY=your_openai_api_key
    ```
 
-   The keys must stay on the server. If a key has been shared publicly or in a chat, revoke it and create a replacement before adding it to `.env`.
+   The key must stay on the server. If a key has been shared publicly or in a chat, revoke it and create a replacement before adding it to `.env`.
 
 3. Start the local development server:
 
@@ -69,7 +67,7 @@ Never commit your `.env` file or expose your API key in client-side code.
 
 ## Deploying to Netlify
 
-Connect the repository to Netlify. The included `netlify.toml` configures the build command, publish directory, functions directory, and API redirects. Add `GEMINI_API_KEY` and `OPENAI_API_KEY` in the site's environment variables for all AI features.
+Connect the repository to Netlify. The included `netlify.toml` configures the build command, publish directory, functions directory, and API redirects. Add `GEMINI_API_KEY` in the site's environment variables — it powers speech, music, My Voice cloning, and the Ask AI assistant. (Ask AI image generation additionally needs a billing-enabled Gemini project.)
 
 ## Privacy
 

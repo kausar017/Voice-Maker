@@ -22,6 +22,7 @@ type ChatMessage = {
   audioFileName?: string;
   generatedImageDataUrl?: string;
   audioBase64?: string;
+  audioMimeType?: string;
 };
 
 function readAsDataUrl(blob: Blob): Promise<string> {
@@ -255,7 +256,7 @@ export const AICopilot: React.FC = () => {
       });
       if (!response.ok) throw new Error(data.error || 'Could not create speech.');
       setMessages((current) => current.map((item) => item.id === message.id
-        ? { ...item, audioBase64: data.audioBase64 }
+        ? { ...item, audioBase64: data.audioBase64, audioMimeType: data.mimeType || 'audio/wav' }
         : item));
     } catch (speechError: unknown) {
       setError(speechError instanceof Error ? speechError.message : 'Could not create speech.');
@@ -353,7 +354,7 @@ export const AICopilot: React.FC = () => {
                       <audio
                         controls
                         preload="none"
-                        src={`data:audio/mpeg;base64,${message.audioBase64}`}
+                        src={`data:${message.audioMimeType || 'audio/wav'};base64,${message.audioBase64}`}
                         className="h-9 max-w-full"
                       />
                     )}
