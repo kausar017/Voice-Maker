@@ -1,9 +1,9 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import React, { useCallback, useRef, useState } from "react";
+import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 
 export interface ToastItem {
   id: number;
-  kind: 'success' | 'error' | 'info';
+  kind: "success" | "error" | "info";
   message: string;
 }
 
@@ -16,7 +16,7 @@ export function useToasts() {
   }, []);
 
   const showToast = useCallback(
-    (kind: ToastItem['kind'], message: string, durationMs = 7000) => {
+    (kind: ToastItem["kind"], message: string, durationMs = 7000) => {
       const id = nextId.current;
       nextId.current += 1;
       setToasts((items) => [...items.slice(-2), { id, kind, message }]);
@@ -36,22 +36,22 @@ export const ToastStack: React.FC<{
     {toasts.map((toast) => (
       <div
         key={toast.id}
-        role={toast.kind === 'error' ? 'alert' : 'status'}
-        aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
-        className={`pointer-events-auto flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-md ${
-          toast.kind === 'success'
-            ? 'border-emerald-400/50 bg-emerald-950/90 text-emerald-100'
-            : toast.kind === 'error'
-              ? 'border-amber-400/50 bg-amber-950/90 text-amber-100'
-              : 'border-purple-400/50 bg-[#1C123D]/95 text-purple-100'
+        role={toast.kind === "error" ? "alert" : "status"}
+        aria-live={toast.kind === "error" ? "assertive" : "polite"}
+        className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-sm backdrop-blur-md ${
+          toast.kind === "success"
+            ? "border-emerald-500/30 bg-[#101013] text-zinc-100"
+            : toast.kind === "error"
+              ? "border-amber-400/50 bg-amber-950/90 text-amber-100"
+              : "border-zinc-700 bg-[#16161A]/95 text-zinc-200"
         }`}
       >
-        {toast.kind === 'success' ? (
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-        ) : toast.kind === 'error' ? (
+        {toast.kind === "success" ? (
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+        ) : toast.kind === "error" ? (
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         ) : (
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
         )}
         <span className="flex-1 leading-relaxed">{toast.message}</span>
         <button

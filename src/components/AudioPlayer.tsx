@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from "react";
 import {
   Play,
   Pause,
@@ -9,7 +9,7 @@ import {
   VolumeX,
   Check,
   Sparkles,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface AudioPlayerProps {
   audioBase64: string | null;
@@ -23,8 +23,8 @@ interface AudioPlayerProps {
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   audioBase64,
   audioUrl = null,
-  mimeType = 'audio/wav',
-  title = 'Your audio will appear here',
+  mimeType = "audio/wav",
+  title = "Your audio will appear here",
   voiceName,
   autoPlay = true,
 }) => {
@@ -107,8 +107,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
   const downloadWav = () => {
     if (!hasAudio) return;
-    const link = document.createElement('a');
-    const extension = mimeType.includes('mp3') || mimeType.includes('mpeg') ? 'mp3' : 'wav';
+    const link = document.createElement("a");
+    const extension =
+      mimeType.includes("mp3") || mimeType.includes("mpeg") ? "mp3" : "wav";
     link.href = audioUrl || `data:${mimeType};base64,${audioBase64}`;
     link.download = `voice-maker-audio-${Date.now()}.${extension}`;
     document.body.appendChild(link);
@@ -125,26 +126,26 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   };
 
   const formatTime = (secs: number) => {
-    if (isNaN(secs) || secs < 0) return '0:00';
+    if (isNaN(secs) || secs < 0) return "0:00";
     const m = Math.floor(secs / 60);
     const s = Math.floor(secs % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="bg-[#130C28]/95 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-[#2D1B54] shadow-2xl text-white transition-all">
+    <div className="bg-[#101013]/95 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-[#232329] shadow-sm text-white transition-all">
       <div className="flex items-center gap-3">
         {/* Circular Play / Pause Button matching Mockup */}
         <button
           onClick={togglePlay}
           disabled={!hasAudio}
-          title={isPlaying ? 'Pause' : 'Play'}
-          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-lg shadow-purple-600/30 ${
+          title={isPlaying ? "Pause" : "Play"}
+          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-sm ${
             hasAudio
-              ? 'bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white'
-              : 'bg-purple-900/40 text-purple-300/50 cursor-not-allowed'
+              ? "bg-white hover:bg-zinc-200 text-zinc-950"
+              : "bg-zinc-800 text-zinc-400 cursor-not-allowed"
           }`}
         >
           {isPlaying ? (
@@ -158,17 +159,17 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <p className="text-xs sm:text-sm font-medium text-stone-200 truncate">
-              {hasAudio ? title : 'Your audio will appear here'}
+              {hasAudio ? title : "Your audio will appear here"}
             </p>
             {voiceName && (
-              <span className="hidden sm:inline-block text-[11px] text-purple-300/80 font-mono">
+              <span className="hidden sm:inline-block text-[11px] text-zinc-400 font-mono">
                 {voiceName}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Custom slider with purple progress bar */}
+            {/* Custom slider with accent progress bar */}
             <div className="relative flex-1 flex items-center">
               <input
                 type="range"
@@ -178,12 +179,12 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                 value={currentTime}
                 onChange={handleSeek}
                 disabled={!hasAudio}
-                className="w-full h-1.5 bg-[#251547] rounded-lg appearance-none cursor-pointer accent-[#A855F7] focus:outline-none"
+                className="w-full h-1.5 bg-[#1F1F24] rounded-lg appearance-none cursor-pointer accent-[#8B7FF0] focus:outline-none"
               />
             </div>
 
             {/* Time Stamp */}
-            <div className="text-[11px] text-purple-300/80 font-mono shrink-0 whitespace-nowrap">
+            <div className="text-[11px] text-zinc-400 font-mono shrink-0 whitespace-nowrap">
               {formatTime(currentTime)} / {formatTime(duration)}
             </div>
           </div>
@@ -195,18 +196,18 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             onClick={downloadWav}
             disabled={!hasAudio}
             title="Download WAV"
-            className="p-2 sm:p-2.5 rounded-xl text-purple-300 hover:text-white hover:bg-purple-900/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-2 sm:p-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
           <button
             onClick={handleShare}
-            title={shared ? 'Link copied!' : 'Share'}
-            className="p-2 sm:p-2.5 rounded-xl text-purple-300 hover:text-white hover:bg-purple-900/30 transition-colors"
+            title={shared ? "Link copied!" : "Share"}
+            className="p-2 sm:p-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
           >
             {shared ? (
-              <Check className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+              <Check className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-300" />
             ) : (
               <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
             )}
@@ -215,18 +216,18 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       </div>
 
       {/* Speed Chips row when audio is loaded */}
-          {hasAudio && (
-        <div className="mt-2.5 pt-2 border-t border-purple-900/30 flex items-center justify-between text-xs">
+      {hasAudio && (
+        <div className="mt-2.5 pt-2 border-t border-zinc-800 flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-purple-400/80">Speed:</span>
+            <span className="text-[11px] text-zinc-400">Speed:</span>
             {[0.8, 1, 1.25].map((rate) => (
               <button
                 key={rate}
                 onClick={() => handleRateChange(rate)}
                 className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition-colors ${
                   playbackRate === rate
-                    ? 'bg-purple-600 text-white font-bold'
-                    : 'text-purple-300/70 hover:bg-purple-900/40'
+                    ? "bg-[#7C72E8] text-white font-semibold"
+                    : "text-zinc-400 hover:bg-zinc-800"
                 }`}
               >
                 {rate}x
@@ -234,7 +235,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             ))}
           </div>
 
-          <span className="text-[10px] text-purple-400/60 font-mono">
+          <span className="text-[10px] text-zinc-400 font-mono">
             Powered by Kausar Mia
           </span>
         </div>
