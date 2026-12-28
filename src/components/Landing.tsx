@@ -216,16 +216,29 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
-    Promise.all([fetchPopularGenerations(user?.id), fetchReviews()])
-      .then(([popularRows, reviewRows]) => {
-        if (cancelled) return;
-        setPopular(popularRows);
-        setReviews(reviewRows);
-      })
-      .catch((error: unknown) => {
-        console.error("Could not load community content:", error);
-        if (!cancelled) setLoadError(true);
-      });
+    const load = async (attempt: number): Promise<void> => {
+      const [popularResult, reviewsResult] = await Promise.allSettled([
+        fetchPopularGenerations(user?.id),
+        fetchReviews(),
+      ]);
+      if (cancelled) return;
+      if (popularResult.status === "fulfilled") setPopular(popularResult.value);
+      if (reviewsResult.status === "fulfilled") setReviews(reviewsResult.value);
+      const failed =
+        popularResult.status === "rejected" || reviewsResult.status === "rejected";
+      if (failed && attempt < 1) {
+        window.setTimeout(() => void load(attempt + 1), 1500);
+        return;
+      }
+      if (failed) {
+        console.error(
+          "Could not load community content:",
+          popularResult.status === "rejected" ? popularResult.reason : reviewsResult.status === "rejected" ? reviewsResult.reason : null,
+        );
+        setLoadError(true);
+      }
+    };
+    void load(0);
     return () => {
       cancelled = true;
     };
@@ -459,9 +472,8 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               Most Popular User Voices
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Voices creators chose to share publicly, ranked by plays and
-              likes. Yours can be here too — switch a voice to public in your
-              History.
+              Voices from our creators, ranked by plays and likes. Create
+              one while signed in and it appears here automatically.
             </p>
             {popular.length > 0 ? (
               <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

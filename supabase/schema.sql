@@ -25,7 +25,7 @@ create table if not exists public.generations (
   voice text not null,
   expression text,
   audio_path text not null,
-  is_public boolean not null default false,
+  is_public boolean not null default true,
   play_count int not null default 0,
   like_count int not null default 0,
   created_at timestamptz not null default now(),

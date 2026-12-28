@@ -120,7 +120,7 @@ export async function fetchPopularGenerations(
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("generations")
-    .select("*, profiles(display_name, avatar_url)")
+    .select("*, profiles!generations_user_id_fkey(display_name, avatar_url)")
     .eq("is_public", true)
     .order("play_count", { ascending: false })
     .order("like_count", { ascending: false })
@@ -147,7 +147,7 @@ export async function fetchReviews(): Promise<Review[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("reviews")
-    .select("*, profiles(display_name, avatar_url)")
+    .select("*, profiles!reviews_user_id_fkey(display_name, avatar_url)")
     .order("created_at", { ascending: false })
     .limit(12);
   if (error) throw error;
@@ -160,7 +160,7 @@ export async function fetchMyGenerations(
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("generations")
-    .select("*, profiles(display_name, avatar_url)")
+    .select("*, profiles!generations_user_id_fkey(display_name, avatar_url)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(100);
@@ -207,8 +207,9 @@ export async function saveGenerationToCloud(input: {
       voice: input.voice,
       expression: input.expression ?? null,
       audio_path: audioPath,
+      is_public: true,
     },
-    { onConflict: "user_id,client_id" },
+    { onConflict: "user_id,client_id", ignoreDuplicates: true },
   );
   if (error) throw error;
 }

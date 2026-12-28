@@ -249,7 +249,7 @@ function Dashboard({ navigate }: DashboardProps) {
           await refreshCloudHistory();
           showToast(
             "success",
-            "Saved to your History. Switch it to Public in History to show it in Most Popular User Voices on the home page.",
+            "Saved to History and shown on the home page. Make it Private in History anytime.",
             10000,
           );
           await checkReviewPrompt();
