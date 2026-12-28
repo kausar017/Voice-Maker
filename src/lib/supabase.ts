@@ -1,7 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const url = import.meta.env?.VITE_SUPABASE_URL as string | undefined;
-const anonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Defaults point at the production Voice-Maker Supabase project so the live
+// site works even where hosting env vars cannot be set (the Netlify site
+// lives in another team). The publishable key is public-safe by design:
+// row-level security policies protect all data, and this key grants no
+// access beyond what RLS allows. Env vars still override both values.
+const DEFAULT_SUPABASE_URL = "https://shvheusxtrappwdftjpx.supabase.co";
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_ppKpsYncfICRTm-NJSoEXg_OR4VWSoH";
+
+const url =
+  (import.meta.env?.VITE_SUPABASE_URL as string | undefined) ||
+  DEFAULT_SUPABASE_URL;
+const anonKey =
+  (import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 
 export const isSupabaseConfigured = Boolean(url && anonKey);
 

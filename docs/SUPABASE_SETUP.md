@@ -1,10 +1,11 @@
 # Voice-Maker account setup (Supabase)
 
 Accounts, cloud history, reviews and Most Popular User Voices run on
-[Supabase](https://supabase.com) (free plan is enough to start). Until the
-two public values below are set, the site still works as a guest studio
-(3 free voices) and the sign-in pages show an "Accounts are being set up"
-message.
+[Supabase](https://supabase.com) (free plan is enough to start). The client
+defaults to the production Voice-Maker project (its publishable key is
+public-safe; row-level security protects the data), so accounts work on the
+live site without hosting env vars. Set the two public values below only to
+point at a different Supabase project.
 
 ## 1. Create the Supabase project (about 3 minutes)
 
