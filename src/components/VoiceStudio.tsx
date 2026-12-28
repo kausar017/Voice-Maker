@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Sparkles,
   Loader2,
@@ -18,9 +18,7 @@ import {
   VOICE_EXPRESSIONS,
   EXPRESSION_GROUPS,
   INTENSITY_OPTIONS,
-  composeExpressionStyle,
   QUICK_PROMPTS,
-  type ExpressionIntensity,
 } from "../data/voiceData";
 import {
   buildSrtSubtitles,
@@ -30,22 +28,14 @@ import {
   formatDuration,
   splitScriptIntoChunks,
 } from "../utils/scriptTools";
-import { mergeAudioPartsBase64 } from "../utils/wavMerge";
 import { AudioPlayer } from "./AudioPlayer";
 import type { ToastItem } from "./Toast";
 import type { MyVoiceProfile } from "../utils/myVoices";
 import { postJson } from "../utils/api";
-import {
-  audioBlobToBase64,
-  base64AudioToBlob,
-  mixSpeechWithMusic,
-} from "../utils/audioMix";
+import { base64AudioToBlob } from "../utils/audioMix";
 import type { GeneratedAudioHistoryItem } from "../utils/audioHistory";
-import {
-  getCachedAudio,
-  setCachedAudio,
-  playBrowserSpeech,
-} from "../utils/speechFallback";
+import { playBrowserSpeech } from "../utils/speechFallback";
+import { useGeneration } from "../lib/generation";
 
 export interface VoiceStudioProps {
   /** Prefix for element ids so two studios can be mounted at once. */
@@ -71,13 +61,6 @@ export interface VoiceStudioProps {
   onInfoClick?: () => void;
 }
 
-interface BackgroundTrack {
-  blob: Blob;
-  name: string;
-  mimeType: string;
-  url: string;
-}
-
 /**
  * Shared script-to-audio studio used by TTS Studio and the My Voice tab:
  * script editor, expression chips, background music, the 31-emotion
@@ -86,257 +69,69 @@ interface BackgroundTrack {
  */
 export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   idPrefix,
-  initialText,
+  initialText: _initialText,
   selectedVoice,
   myVoices,
   voicePicker,
-  onAudioGenerated,
-  showToast,
+  onAudioGenerated: _onAudioGenerated,
+  showToast: _showToast,
   canGenerate = true,
   onGenerateBlocked,
   showBrowserFallback = true,
   generateLabel = "Generate Voice Audio",
   onInfoClick,
 }) => {
-  const [inputText, setInputText] = useState(initialText);
-  const [selectedStyle, setSelectedStyle] = useState("mystery-horror");
-  const [intensity, setIntensity] = useState<ExpressionIntensity>("normal");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generationProgress, setGenerationProgress] = useState<{
-    current: number;
-    total: number;
-  } | null>(null);
-  const [currentAudio, setCurrentAudio] = useState<{
-    id: string;
-    base64: string;
-    text: string;
-    voice: string;
-    createdAt: number;
-    modelUsed?: string;
-  } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [quotaCountdown, setQuotaCountdown] = useState<number | null>(null);
+  const { studios, updateStudio, generate, anyGenerating } = useGeneration();
+  const studio = studios[idPrefix];
+  const {
+    inputText,
+    selectedStyle,
+    intensity,
+    isGenerating,
+    generationProgress,
+    currentAudio,
+    errorMsg,
+    quotaCountdown,
+    musicMode,
+    musicPrompt,
+    musicVolume,
+    backgroundTrack,
+    mixedAudioUrl,
+    isGeneratingMusic,
+    isMixingAudio,
+    musicError,
+  } = studio;
   const [isBrowserSpeaking, setIsBrowserSpeaking] = useState(false);
-  const [showInfoModal, setShowInfoModal] = useState(false);
-  const [musicMode, setMusicMode] = useState<"ai" | "upload">("ai");
-  const [musicPrompt, setMusicPrompt] = useState(
-    "Soft cinematic piano and warm ambient strings, calm and unobtrusive",
-  );
-  const [musicVolume, setMusicVolume] = useState(18);
-  const [backgroundTrack, setBackgroundTrack] =
-    useState<BackgroundTrack | null>(null);
-  const [mixedAudioUrl, setMixedAudioUrl] = useState<string | null>(null);
-  const [isGeneratingMusic, setIsGeneratingMusic] = useState(false);
-  const [isMixingAudio, setIsMixingAudio] = useState(false);
-  const [musicError, setMusicError] = useState<string | null>(null);
-
-  // Timer effect for rate-limit cooldown
-  useEffect(() => {
-    if (quotaCountdown === null || quotaCountdown <= 0) return;
-    const interval = setInterval(() => {
-      setQuotaCountdown((prev) => (prev && prev > 1 ? prev - 1 : null));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [quotaCountdown]);
-
-  useEffect(() => {
-    if (!backgroundTrack) return;
-    return () => URL.revokeObjectURL(backgroundTrack.url);
-  }, [backgroundTrack]);
-
-  useEffect(() => {
-    if (!mixedAudioUrl) return;
-    return () => URL.revokeObjectURL(mixedAudioUrl);
-  }, [mixedAudioUrl]);
-
-  useEffect(() => {
-    if (!currentAudio) {
-      setMixedAudioUrl(null);
-      setIsMixingAudio(false);
-      return;
-    }
-
-    if (!backgroundTrack) {
-      setMixedAudioUrl(null);
-      setIsMixingAudio(false);
-      onAudioGenerated?.({
-        id: currentAudio.id,
-        text: currentAudio.text,
-        voice: currentAudio.voice,
-        expression: activeExpression.label,
-        base64: currentAudio.base64,
-        mimeType: "audio/wav",
-        createdAt: currentAudio.createdAt,
-      });
-      return;
-    }
-
-    let cancelled = false;
-    setIsMixingAudio(true);
-    mixSpeechWithMusic(
-      currentAudio.base64,
-      backgroundTrack.blob,
-      musicVolume / 100,
-    )
-      .then(async (mixedBlob) => {
-        if (cancelled) return;
-        setMixedAudioUrl(URL.createObjectURL(mixedBlob));
-        const mixedBase64 = await audioBlobToBase64(mixedBlob);
-        if (!cancelled) {
-          onAudioGenerated?.({
-            id: currentAudio.id,
-            text: currentAudio.text,
-            voice: currentAudio.voice,
-        expression: activeExpression.label,
-            base64: mixedBase64,
-            mimeType: mixedBlob.type || "audio/wav",
-            createdAt: currentAudio.createdAt,
-          });
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setMixedAudioUrl(null);
-          setMusicError(
-            error instanceof Error
-              ? error.message
-              : "Could not mix this audio track.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsMixingAudio(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentAudio, backgroundTrack, musicVolume, onAudioGenerated]);
+  const setInputText = (value: string | ((prev: string) => string)) =>
+    updateStudio(idPrefix, (prev) => ({
+      inputText: typeof value === "function" ? value(prev.inputText) : value,
+    }));
+  const setSelectedStyle = (selectedStyle: string) =>
+    updateStudio(idPrefix, { selectedStyle });
+  const setIntensity = (intensity: typeof studio.intensity) =>
+    updateStudio(idPrefix, { intensity });
+  const setMusicMode = (musicMode: "ai" | "upload") =>
+    updateStudio(idPrefix, { musicMode });
+  const setMusicPrompt = (musicPrompt: string) =>
+    updateStudio(idPrefix, { musicPrompt });
+  const setMusicVolume = (musicVolume: number) =>
+    updateStudio(idPrefix, { musicVolume });
+  const setMusicError = (musicError: string | null) =>
+    updateStudio(idPrefix, { musicError });
+  const setIsGeneratingMusic = (isGeneratingMusic: boolean) =>
+    updateStudio(idPrefix, { isGeneratingMusic });
 
   const activeExpression =
     VOICE_EXPRESSIONS.find((item) => item.id === selectedStyle) ||
     VOICE_EXPRESSIONS[0];
-  const composedStyle = composeExpressionStyle(activeExpression, intensity);
 
-  const generateChunk = async (
-    chunkText: string,
-    voiceToUse: string,
-  ): Promise<string> => {
-    const cacheKey = `${voiceToUse}::${activeExpression.id}::${intensity}::${chunkText}::${composedStyle}`;
-    const cachedBase64 = getCachedAudio(cacheKey);
-    if (cachedBase64) return cachedBase64;
-
-    let lastError: Error | null = null;
-    // One automatic retry for transient failures; quota errors stop at once
-    // so the countdown can take over. Finished parts stay cached, so
-    // pressing Generate again resumes instead of starting over.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const { response, data } = await postJson("/api/tts", {
-          text: chunkText,
-          voice: voiceToUse,
-          style: composedStyle,
-        });
-        if (!response.ok) {
-          if (response.status === 429 || data.isQuotaExceeded) {
-            const waitTime = data.retrySeconds || 56;
-            setQuotaCountdown(waitTime);
-            throw new Error(
-              `Gemini TTS free tier limit reached. Please wait ${waitTime}s, then press Generate again — finished parts are kept.`,
-            );
-          }
-          if (data.code === "paid_tier_required") {
-            showToast(
-              "error",
-              "Voice cloning needs a paid Gemini API plan — it's not available on the free tier. Add a paid API key to use My Voice.",
-              10000,
-            );
-          }
-          throw new Error(data.error || "Failed to generate speech audio.");
-        }
-        if (!data.audioBase64)
-          throw new Error("No audio data received from the speech model.");
-        setCachedAudio(cacheKey, data.audioBase64);
-        return data.audioBase64 as string;
-      } catch (err: any) {
-        lastError =
-          err instanceof Error ? err : new Error("Unable to generate audio.");
-        if (
-          quotaCountdown !== null ||
-          /free tier limit/i.test(lastError.message)
-        )
-          throw lastError;
-        if (attempt === 0)
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-      }
-    }
-    throw lastError || new Error("Unable to generate audio. Please try again.");
-  };
-
-  const handleGenerateTTS = async (
-    textToSpeak = inputText,
-    voiceToUse = selectedVoice,
-  ) => {
-    if (!canGenerate) {
-      onGenerateBlocked?.();
-      return;
-    }
-    const script = textToSpeak.trim();
-    if (!script) {
-      setErrorMsg("Please enter some text to generate audio.");
-      return;
-    }
-
-    setErrorMsg(null);
-    setIsGenerating(true);
-    const chunks = splitScriptIntoChunks(script);
-    setGenerationProgress(
-      chunks.length > 1 ? { current: 1, total: chunks.length } : null,
-    );
-
-    try {
-      const parts: string[] = [];
-      for (let index = 0; index < chunks.length; index += 1) {
-        setGenerationProgress(
-          chunks.length > 1
-            ? { current: index + 1, total: chunks.length }
-            : null,
-        );
-        parts.push(await generateChunk(chunks[index], voiceToUse));
-      }
-      const mergedBase64 = await mergeAudioPartsBase64(parts);
-      const voiceLabel =
-        myVoices.find((voice) => voice.id === voiceToUse)?.name || voiceToUse;
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const createdAt = Date.now();
-      setCurrentAudio({
-        id,
-        base64: mergedBase64,
-        text: script,
-        voice: voiceLabel,
-        createdAt,
-        modelUsed:
-          chunks.length > 1
-            ? `gemini-tts (${chunks.length} parts merged)`
-            : "gemini-tts",
-      });
-      onAudioGenerated?.({
-        id,
-        text: script,
-        voice: voiceLabel,
-        expression: activeExpression.label,
-        base64: mergedBase64,
-        mimeType: "audio/wav",
-        createdAt,
-      });
-    } catch (err: any) {
-      console.error("TTS Generation error:", err);
-      setErrorMsg(err.message || "Unable to generate audio. Please try again.");
-    } finally {
-      setIsGenerating(false);
-      setGenerationProgress(null);
-    }
-  };
+  const handleGenerateTTS = () =>
+    generate(idPrefix, {
+      voice: selectedVoice,
+      myVoices,
+      canGenerate,
+      onGenerateBlocked,
+    });
 
   const handleBrowserFallbackSpeak = (text = inputText) => {
     setIsBrowserSpeaking(true);
@@ -356,11 +151,14 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     name: string,
     mimeType: string,
   ) => {
-    setBackgroundTrack({
-      blob,
-      name,
-      mimeType,
-      url: URL.createObjectURL(blob),
+    if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url);
+    updateStudio(idPrefix, {
+      backgroundTrack: {
+        blob,
+        name,
+        mimeType,
+        url: URL.createObjectURL(blob),
+      },
     });
     setMusicError(null);
   };
@@ -462,6 +260,15 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 · ≈{formatDuration(scriptStats.durationSeconds)}
                 {scriptStats.parts > 1 ? ` · ${scriptStats.parts} parts` : ""}
               </span>
+              <span className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setInputText("")}
+                disabled={!inputText}
+                className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-400 transition-colors hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Clear
+              </button>
               <button
                 onClick={() =>
                   setInputText(
@@ -475,6 +282,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               >
                 <Keyboard className="w-4 h-4" />
               </button>
+              </span>
             </div>
           </div>
 
@@ -529,7 +337,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               {backgroundTrack && (
                 <button
                   type="button"
-                  onClick={() => setBackgroundTrack(null)}
+                  onClick={() => { if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url); updateStudio(idPrefix, { backgroundTrack: null, mixedAudioUrl: null }); }}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
                   title="Remove background music"
                   aria-label="Remove background music"
@@ -789,13 +597,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
       <button
         onClick={() => handleGenerateTTS()}
         disabled={
-          isGenerating ||
+          anyGenerating ||
           !inputText.trim() ||
           (quotaCountdown !== null && quotaCountdown > 0)
         }
         className="w-full py-4 rounded-2xl bg-accent hover:bg-accent-hover text-fixed-white font-semibold text-base transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5"
       >
-        {isGenerating ? (
+        {isGenerating || anyGenerating ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>

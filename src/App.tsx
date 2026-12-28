@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Bot, Mic, AudioLines, Home, LogIn, LogOut } from "lucide-react";
 import { TTSStudio } from "./components/TTSStudio";
 import { MyVoice } from "./components/MyVoice";
-import { ToastStack, useToasts } from "./components/Toast";
+import { GenerationProvider, useGeneration } from "./lib/generation";
 import {
   loadMyVoices,
   saveMyVoices,
@@ -99,9 +99,22 @@ function Dashboard({ navigate }: DashboardProps) {
   const [myVoices, setMyVoices] = useState<MyVoiceProfile[]>(() =>
     loadMyVoices(),
   );
-  const [selectedVoice, setSelectedVoice] = useState("Fenrir");
+  const [selectedVoice, setSelectedVoice] = useState(() => {
+    try {
+      return window.localStorage.getItem("voicemaker-selected-voice") || "Fenrir";
+    } catch {
+      return "Fenrir";
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("voicemaker-selected-voice", selectedVoice);
+    } catch {
+      // Best-effort.
+    }
+  }, [selectedVoice]);
   const [deletingVoiceId, setDeletingVoiceId] = useState<string | null>(null);
-  const { toasts, showToast, dismissToast } = useToasts();
+  const { showToast, registerAudioGeneratedHandler } = useGeneration();
 
   useEffect(() => {
     try {
@@ -288,6 +301,21 @@ function Dashboard({ navigate }: DashboardProps) {
     },
     [user, refreshCloudHistory, showToast, checkReviewPrompt],
   );
+
+  // The app-level generation store reports completions through this
+  // handler even if the user navigated away from the dashboard mid-job.
+  useEffect(() => {
+    registerAudioGeneratedHandler(handleAudioGenerated);
+  }, [registerAudioGeneratedHandler, handleAudioGenerated]);
+
+  // If a generation finished while the user was on another page, the
+  // review prompt is checked when they return to the dashboard.
+  const reviewCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!user || reviewCheckedRef.current) return;
+    reviewCheckedRef.current = true;
+    void checkReviewPrompt();
+  }, [user, checkReviewPrompt]);
 
   const handleSaveLocalToCloud = async (item: GeneratedAudioHistoryItem) => {
     if (!user) return;
@@ -721,7 +749,6 @@ function Dashboard({ navigate }: DashboardProps) {
           onDismiss={handleReviewDismiss}
         />
       )}
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
@@ -760,7 +787,9 @@ function Router() {
 export default function App() {
   return (
     <AuthProvider>
-      <Router />
+      <GenerationProvider>
+        <Router />
+      </GenerationProvider>
     </AuthProvider>
   );
 }
