@@ -160,7 +160,7 @@ async function handleTranscription(ai: GoogleGenAI, body: Record<string, any>): 
         { inlineData: { mimeType, data: body.audioBase64 } },
         { text: 'Transcribe this audio exactly, in the same language the speaker uses (Bengali speech must be transcribed in Bengali script). Return only the transcript text, with no explanation, labels, or quotation marks. If there is no speech, return an empty response.' },
       ],
-    }]);
+    }], undefined, [CHAT_FALLBACK_MODEL, CHAT_MODEL]);
   } catch (error) { throw mapGeminiError(error, 'transcribe'); }
   return jsonResponse(200, { text: responseText(response) });
 }
