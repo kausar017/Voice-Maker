@@ -67,8 +67,8 @@ function responseText(response: any): string {
   return parts.filter((p: any) => typeof p?.text === 'string' && !p.thought).map((p: any) => p.text).join('').trim();
 }
 
-async function generateChat(ai: GoogleGenAI, contents: any[], systemInstruction?: string) {
-  const models = process.env.GEMINI_CHAT_MODEL ? [CHAT_MODEL] : [CHAT_MODEL, CHAT_FALLBACK_MODEL];
+async function generateChat(ai: GoogleGenAI, contents: any[], systemInstruction?: string, preferredModels?: string[]) {
+  const models = preferredModels || (process.env.GEMINI_CHAT_MODEL ? [CHAT_MODEL] : [CHAT_MODEL, CHAT_FALLBACK_MODEL]);
   let lastError: any;
   for (const model of models) {
     try {
