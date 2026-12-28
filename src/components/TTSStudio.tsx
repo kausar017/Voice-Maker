@@ -37,9 +37,8 @@ import {
 import { mergeAudioPartsBase64 } from '../utils/wavMerge';
 import microphoneImage from '../assets/images/microphone_glow_violet_1790654219590.jpg';
 import { AudioPlayer } from './AudioPlayer';
-import { MyVoice } from './MyVoice';
-import { ToastStack, useToasts } from './Toast';
-import { loadMyVoices, saveMyVoices, type MyVoiceProfile } from '../utils/myVoices';
+import type { ToastItem } from './Toast';
+import type { MyVoiceProfile } from '../utils/myVoices';
 import { postJson } from '../utils/api';
 import { audioBlobToBase64, base64AudioToBlob, mixSpeechWithMusic } from '../utils/audioMix';
 import type { GeneratedAudioHistoryItem } from '../utils/audioHistory';
@@ -52,7 +51,14 @@ import {
 interface TTSStudioProps {
   initialText?: string;
   onNavigateToHistory?: () => void;
+  onNavigateToMyVoice?: () => void;
   onAudioGenerated?: (item: GeneratedAudioHistoryItem) => void;
+  myVoices: MyVoiceProfile[];
+  selectedVoice: string;
+  onSelectVoice: (voiceId: string) => void;
+  onDeleteMyVoice: (voice: MyVoiceProfile) => void;
+  deletingVoiceId: string | null;
+  showToast: (kind: ToastItem['kind'], message: string, durationMs?: number) => void;
 }
 
 interface BackgroundTrack {
@@ -65,10 +71,16 @@ interface BackgroundTrack {
 export const TTSStudio: React.FC<TTSStudioProps> = ({
   initialText = 'Welcome to Voice-Maker! Experience the next generation of realistic speech synthesis.',
   onNavigateToHistory,
+  onNavigateToMyVoice,
   onAudioGenerated,
+  myVoices,
+  selectedVoice,
+  onSelectVoice,
+  onDeleteMyVoice,
+  deletingVoiceId,
+  showToast,
 }) => {
   const [inputText, setInputText] = useState(initialText);
-  const [selectedVoice, setSelectedVoice] = useState('Fenrir');
   const [selectedStyle, setSelectedStyle] = useState('mystery-horror');
   const [intensity, setIntensity] = useState<ExpressionIntensity>('normal');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -93,9 +105,6 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   const [isGeneratingMusic, setIsGeneratingMusic] = useState(false);
   const [isMixingAudio, setIsMixingAudio] = useState(false);
   const [musicError, setMusicError] = useState<string | null>(null);
-  const [myVoices, setMyVoices] = useState<MyVoiceProfile[]>(() => loadMyVoices());
-  const [deletingVoiceId, setDeletingVoiceId] = useState<string | null>(null);
-  const { toasts, showToast, dismissToast } = useToasts();
 
   // Timer effect for rate-limit cooldown
   useEffect(() => {
@@ -173,41 +182,6 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   const activeExpression =
     VOICE_EXPRESSIONS.find((item) => item.id === selectedStyle) || VOICE_EXPRESSIONS[0];
   const composedStyle = composeExpressionStyle(activeExpression, intensity);
-
-  const handleMyVoiceCreated = (voice: MyVoiceProfile) => {
-    setMyVoices((voices) => {
-      const next = [voice, ...voices.filter((item) => item.id !== voice.id)];
-      saveMyVoices(next);
-      return next;
-    });
-    setSelectedVoice(voice.id);
-  };
-
-  const handleDeleteMyVoice = async (voice: MyVoiceProfile) => {
-    if (!window.confirm(`Delete "${voice.name}"? This permanently removes the cloned voice from your Google project.`)) {
-      return;
-    }
-    setDeletingVoiceId(voice.id);
-    try {
-      const response = await fetch(`/api/voices/${encodeURIComponent(voice.id)}`, { method: 'DELETE' });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok && data.code !== 'voice_not_found') {
-        throw new Error(data.error || 'Could not delete this voice. Please try again.');
-      }
-      setMyVoices((voices) => {
-        const next = voices.filter((item) => item.id !== voice.id);
-        saveMyVoices(next);
-        return next;
-      });
-      if (selectedVoice === voice.id) setSelectedVoice('Fenrir');
-      showToast('success', `"${voice.name}" was deleted.`);
-    } catch (err: any) {
-      showToast('error', err?.message || 'Could not delete this voice. Please try again.');
-    } finally {
-      setDeletingVoiceId(null);
-    }
-  };
-
 
   const generateChunk = async (chunkText: string, voiceToUse: string): Promise<string> => {
     const cacheKey = `${voiceToUse}::${activeExpression.id}::${intensity}::${chunkText}::${composedStyle}`;
@@ -632,7 +606,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                 key={voice.id}
                 type="button"
                 aria-pressed={isSelected}
-                onClick={() => setSelectedVoice(voice.id)}
+                onClick={() => onSelectVoice(voice.id)}
                 className={`w-full p-3 rounded-2xl cursor-pointer text-left transition-all flex items-center justify-between border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] ${
                   isSelected
                     ? 'bg-[#191038] border-[#8B5CF6] shadow-[0_0_18px_rgba(139,92,246,0.35)]'
@@ -699,7 +673,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                 <button
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedVoice(voice.id)}
+                  onClick={() => onSelectVoice(voice.id)}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded-xl"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
@@ -724,7 +698,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDeleteMyVoice(voice)}
+                  onClick={() => onDeleteMyVoice(voice)}
                   disabled={deletingVoiceId === voice.id}
                   title={`Delete ${voice.name}`}
                   aria-label={`Delete ${voice.name}`}
@@ -740,6 +714,13 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             );
           })}
         </div>
+        <button
+          type="button"
+          onClick={onNavigateToMyVoice}
+          className="px-1 text-xs font-medium text-purple-300/70 underline decoration-purple-500/40 underline-offset-4 transition-colors hover:text-emerald-200"
+        >
+          Want your own voice? Create it in the My Voice tab
+        </button>
       </div>
 
       {/* Voice Expression dropdown: every emotion in one place */}
@@ -806,8 +787,6 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
 
         </div>
       </div>
-
-      <MyVoice onCreated={handleMyVoiceCreated} showToast={showToast} />
 
       {/* Quota Exceeded / Rate Limit Alert with Live Countdown */}
       {quotaCountdown !== null && quotaCountdown > 0 && (
@@ -919,7 +898,6 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         <span className="text-[11px] text-purple-300/50">Download the audio above, then hand audio + script to your video editor.</span>
       </div>
 
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {/* Information Modal */}
       {showInfoModal && (

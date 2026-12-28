@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   AudioLines,
   BadgeDollarSign,
+  Check,
   CheckCircle2,
   Loader2,
   Mic,
   RotateCcw,
   Square,
+  Trash2,
   Upload,
+  UserRound,
 } from 'lucide-react';
 import { convertAudioToWav24k, validateClipDuration } from '../utils/wavConvert';
 import { postJson } from '../utils/api';
@@ -222,11 +226,24 @@ const ClipRecorder: React.FC<ClipRecorderProps> = ({ kind, title, guidance, clip
 };
 
 interface MyVoiceProps {
+  voices: MyVoiceProfile[];
+  selectedVoiceId: string;
   onCreated: (voice: MyVoiceProfile) => void;
+  onUseVoice: (voice: MyVoiceProfile) => void;
+  onDeleteVoice: (voice: MyVoiceProfile) => void;
+  deletingVoiceId: string | null;
   showToast: (kind: ToastItem['kind'], message: string, durationMs?: number) => void;
 }
 
-export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
+export const MyVoice: React.FC<MyVoiceProps> = ({
+  voices,
+  selectedVoiceId,
+  onCreated,
+  onUseVoice,
+  onDeleteVoice,
+  deletingVoiceId,
+  showToast,
+}) => {
   const [referenceClip, setReferenceClip] = useState<PreparedClip | null>(null);
   const [consentClip, setConsentClip] = useState<PreparedClip | null>(null);
   const [consentLanguage, setConsentLanguage] = useState<string>('en-US');
@@ -234,6 +251,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
   const [ownVoiceConfirmed, setOwnVoiceConfirmed] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [lastCreated, setLastCreated] = useState<MyVoiceProfile | null>(null);
 
   const consentPhrase =
     CONSENT_PHRASES.find((item) => item.id === consentLanguage) || CONSENT_PHRASES[0];
@@ -274,8 +292,10 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
         }
         return;
       }
-      onCreated({ id: data.id, name: data.name || voiceName.trim(), createdAt: Date.now() });
-      showToast('success', 'Your voice is ready. It is selected above — press Generate to hear it.');
+      const created = { id: data.id, name: data.name || voiceName.trim(), createdAt: Date.now() };
+      onCreated(created);
+      setLastCreated(created);
+      showToast('success', 'Your voice is ready. Use it in TTS Studio to hear it.');
     } catch (err: any) {
       showToast('error', err?.message || 'Voice creation failed. Please try again.');
       setCreateError(err?.message || 'Voice creation failed. Please try again.');
@@ -285,6 +305,16 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
   };
 
   return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 pb-6">
+      <header className="space-y-1.5 pt-1">
+        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          My <span className="text-[#A855F7]">Voice</span>
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-purple-200/80">
+          Clone your own voice once, then use it for any script and expression in TTS Studio.
+        </p>
+      </header>
+
     <section
       aria-labelledby="my-voice-heading"
       className="space-y-4 rounded-2xl border border-[#2B1A52] bg-[#120B27] p-4 shadow-md sm:p-5"
@@ -295,10 +325,10 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
         </div>
         <div className="min-w-0 flex-1 basis-48">
           <h2 id="my-voice-heading" className="text-base font-bold text-white">
-            My Voice — Clone Your Own Voice
+            Clone Your Own Voice
           </h2>
           <p className="text-xs text-purple-200/70">
-            Record two short clips and generate speech in your own voice, with any expression above.
+            Record two short clips and generate speech in your own voice, with any expression in TTS Studio.
           </p>
         </div>
         <span className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-950/50 px-2.5 py-1 text-[11px] font-bold text-amber-200">
@@ -409,7 +439,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
         <span>
           This is my own voice, and I consent to creating a synthetic voice model from these recordings.
           The voice profile is stored in my Google project for up to 1 year from last use and can be
-          deleted here at any time.
+          deleted in this tab at any time.
         </span>
       </label>
 
@@ -420,5 +450,102 @@ export const MyVoice: React.FC<MyVoiceProps> = ({ onCreated, showToast }) => {
         </p>
       )}
     </section>
+
+    {lastCreated && voices.some((voice) => voice.id === lastCreated.id) && (
+      <section className="flex flex-col gap-3 rounded-2xl border border-emerald-400/50 bg-emerald-950/30 p-4 shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <p className="flex items-start gap-2 text-sm font-medium text-emerald-100">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+          <span>
+            <strong>“{lastCreated.name}” is ready.</strong> It is selected in TTS Studio — write a
+            script there and press Generate to hear your voice.
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => onUseVoice(lastCreated)}
+          className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-bold text-[#07120E] transition-colors hover:bg-emerald-300"
+        >
+          Use this voice in TTS Studio <ArrowRight className="h-4 w-4" />
+        </button>
+      </section>
+    )}
+
+    <section
+      aria-labelledby="saved-voices-heading"
+      className="space-y-3 rounded-2xl border border-[#2B1A52] bg-[#120B27] p-4 shadow-md sm:p-5"
+    >
+      <h2 id="saved-voices-heading" className="text-base font-bold text-white">
+        Your Saved Voices
+      </h2>
+      {voices.length === 0 ? (
+        <p className="text-sm leading-relaxed text-purple-200/70">
+          No cloned voices yet. Create one above and it will appear here and in TTS Studio under
+          Choose a Voice.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {voices.map((voice) => {
+            const isSelected = selectedVoiceId === voice.id;
+            return (
+              <div
+                key={voice.id}
+                className={`flex w-full flex-wrap items-center gap-3 rounded-2xl border p-3 transition-all ${
+                  isSelected
+                    ? 'border-emerald-400/70 bg-[#10251C] shadow-[0_0_18px_rgba(52,211,153,0.25)]'
+                    : 'border-[#2B1A52] bg-[#0D081C]'
+                }`}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                  <UserRound className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1 basis-32">
+                  <span className="block truncate text-sm font-bold text-white">{voice.name}</span>
+                  <span className="block text-xs text-emerald-200/70">
+                    Your cloned voice · {new Date(voice.createdAt).toLocaleDateString()}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
+                  My Voice
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onUseVoice(voice)}
+                  className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-colors ${
+                    isSelected
+                      ? 'bg-emerald-400 text-[#07120E] hover:bg-emerald-300'
+                      : 'bg-purple-600 text-white hover:bg-purple-500'
+                  }`}
+                >
+                  {isSelected ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" /> Selected — open TTS Studio
+                    </>
+                  ) : (
+                    <>
+                      Use in TTS Studio <ArrowRight className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteVoice(voice)}
+                  disabled={deletingVoiceId === voice.id}
+                  title={`Delete ${voice.name}`}
+                  aria-label={`Delete ${voice.name}`}
+                  className="shrink-0 rounded-lg p-2 text-purple-300/60 transition-colors hover:bg-rose-950/60 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {deletingVoiceId === voice.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+    </div>
   );
 };

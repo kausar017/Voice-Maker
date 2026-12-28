@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Home, Clock, Bot, Mic } from 'lucide-react';
+import { Clock, Bot, Mic, AudioLines } from 'lucide-react';
 import { TTSStudio } from './components/TTSStudio';
+import { MyVoice } from './components/MyVoice';
+import { ToastStack, useToasts } from './components/Toast';
+import { loadMyVoices, saveMyVoices, type MyVoiceProfile } from './utils/myVoices';
 import { AICopilot } from './components/AICopilot';
 import { PrivacyPolicy } from './components/PrivacyPolicy';
 import { AudioHistory } from './components/AudioHistory';
@@ -12,10 +15,10 @@ import {
   type GeneratedAudioHistoryItem,
 } from './utils/audioHistory';
 
-type AppTab = 'home' | 'history' | 'guide' | 'privacy';
+type AppTab = 'home' | 'my-voice' | 'history' | 'guide' | 'privacy';
 
 const ACTIVE_TAB_KEY = 'voicemack-active-tab';
-const APP_TABS: AppTab[] = ['home', 'history', 'guide', 'privacy'];
+const APP_TABS: AppTab[] = ['home', 'my-voice', 'history', 'guide', 'privacy'];
 
 function getSavedTab(): AppTab {
   try {
@@ -27,15 +30,21 @@ function getSavedTab(): AppTab {
   return 'home';
 }
 
-const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'history', label: 'History', icon: Clock },
-  { id: 'guide', label: 'Ask AI', icon: Bot },
+const NAV_ITEMS: { id: AppTab; label: string; mobileLabel: string; icon: typeof Mic }[] = [
+  { id: 'home', label: 'TTS Studio', mobileLabel: 'Home', icon: Mic },
+  { id: 'my-voice', label: 'My Voice', mobileLabel: 'My Voice', icon: AudioLines },
+  { id: 'history', label: 'History', mobileLabel: 'History', icon: Clock },
+  { id: 'guide', label: 'Ask AI', mobileLabel: 'Ask AI', icon: Bot },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(getSavedTab);
   const [audioHistory, setAudioHistory] = useState<GeneratedAudioHistoryItem[]>([]);
+  // Shared voice state: TTS Studio and the My Voice tab stay in sync.
+  const [myVoices, setMyVoices] = useState<MyVoiceProfile[]>(() => loadMyVoices());
+  const [selectedVoice, setSelectedVoice] = useState('Fenrir');
+  const [deletingVoiceId, setDeletingVoiceId] = useState<string | null>(null);
+  const { toasts, showToast, dismissToast } = useToasts();
 
   useEffect(() => {
     try {
@@ -78,6 +87,45 @@ export default function App() {
     });
   };
 
+  const handleMyVoiceCreated = useCallback((voice: MyVoiceProfile) => {
+    setMyVoices((voices) => {
+      const next = [voice, ...voices.filter((item) => item.id !== voice.id)];
+      saveMyVoices(next);
+      return next;
+    });
+    setSelectedVoice(voice.id);
+  }, []);
+
+  const handleUseMyVoice = useCallback((voice: MyVoiceProfile) => {
+    setSelectedVoice(voice.id);
+    setActiveTab('home');
+  }, []);
+
+  const handleDeleteMyVoice = useCallback(async (voice: MyVoiceProfile) => {
+    if (!window.confirm(`Delete "${voice.name}"? This permanently removes the cloned voice from your Google project.`)) {
+      return;
+    }
+    setDeletingVoiceId(voice.id);
+    try {
+      const response = await fetch(`/api/voices/${encodeURIComponent(voice.id)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok && data.code !== 'voice_not_found') {
+        throw new Error(data.error || 'Could not delete this voice. Please try again.');
+      }
+      setMyVoices((voices) => {
+        const next = voices.filter((item) => item.id !== voice.id);
+        saveMyVoices(next);
+        return next;
+      });
+      setSelectedVoice((current) => (current === voice.id ? 'Fenrir' : current));
+      showToast('success', `"${voice.name}" was deleted.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not delete this voice. Please try again.');
+    } finally {
+      setDeletingVoiceId(null);
+    }
+  }, [showToast]);
+
   return (
     <div className="min-h-screen bg-[#07040F] text-[#F1F0F5] flex flex-col items-center justify-start antialiased selection:bg-purple-600 selection:text-white relative overflow-x-hidden pt-3 sm:pt-4">
       {/* Ambient background glows */}
@@ -99,8 +147,8 @@ export default function App() {
                   : 'text-purple-300/70 hover:text-white'
               }`}
             >
-              {id === 'home' ? <Mic className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
-              {id === 'home' ? 'TTS Studio' : label}
+              <Icon className="h-3.5 w-3.5" />
+              {label}
             </button>
           ))}
         </nav>
@@ -111,7 +159,25 @@ export default function App() {
             <TTSStudio
               initialText="At midnight, footsteps echoed from the old house in the village. But nobody had lived in that house for twenty years!"
               onNavigateToHistory={() => setActiveTab('history')}
+              onNavigateToMyVoice={() => setActiveTab('my-voice')}
               onAudioGenerated={handleAudioGenerated}
+              myVoices={myVoices}
+              selectedVoice={selectedVoice}
+              onSelectVoice={setSelectedVoice}
+              onDeleteMyVoice={handleDeleteMyVoice}
+              deletingVoiceId={deletingVoiceId}
+              showToast={showToast}
+            />
+          </div>
+          <div hidden={activeTab !== 'my-voice'}>
+            <MyVoice
+              voices={myVoices}
+              selectedVoiceId={selectedVoice}
+              onCreated={handleMyVoiceCreated}
+              onUseVoice={handleUseMyVoice}
+              onDeleteVoice={handleDeleteMyVoice}
+              deletingVoiceId={deletingVoiceId}
+              showToast={showToast}
             />
           </div>
           <div hidden={activeTab !== 'history'}>
@@ -143,7 +209,7 @@ export default function App() {
         {/* Mobile bottom navigation */}
         <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-40 bg-[#0B0716]/95 backdrop-blur-xl border-t border-purple-900/30 py-2.5 px-3 sm:hidden">
           <div className="max-w-md mx-auto flex items-center justify-around">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+            {NAV_ITEMS.map(({ id, mobileLabel, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -155,13 +221,14 @@ export default function App() {
                     : 'text-purple-300/50 hover:text-purple-200'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${id === 'home' ? 'fill-current' : ''}`} />
-                <span className="text-[11px]">{label}</span>
+                <Icon className="w-5 h-5" />
+                <span className="whitespace-nowrap text-[11px]">{mobileLabel}</span>
               </button>
             ))}
           </div>
         </nav>
       </div>
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
