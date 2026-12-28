@@ -62,6 +62,12 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
     if (!text || typeof text !== 'string' || !text.trim()) {
       return jsonResponse(400, { error: 'Text prompt is required.' });
     }
+    if (text.length > 2000) {
+      return jsonResponse(400, { error: 'Send long scripts in smaller parts (the app does this automatically).' });
+    }
+    if (typeof style !== 'string' || style.length > 500) {
+      return jsonResponse(400, { error: 'Style instructions are too long.' });
+    }
 
     const validVoices = ['Kore', 'Puck', 'Fenrir', 'Zephyr', 'Charon'];
     const selectedVoice = validVoices.includes(voice) ? voice : 'Kore';

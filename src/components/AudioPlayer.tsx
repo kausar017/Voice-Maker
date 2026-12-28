@@ -110,7 +110,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     const link = document.createElement('a');
     const extension = mimeType.includes('mp3') || mimeType.includes('mpeg') ? 'mp3' : 'wav';
     link.href = audioUrl || `data:${mimeType};base64,${audioBase64}`;
-    link.download = `voicemack-audio-${Date.now()}.${extension}`;
+    link.download = `voice-maker-audio-${Date.now()}.${extension}`;
     document.body.appendChild(link);
     link.click();
     link.remove();

@@ -13,8 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import { postJson } from '../utils/api';
-import { saveVideoHistoryItem, type GeneratedVideoHistoryItem } from '../utils/videoHistory';
-import { compressAudioForAnalysis, muxAudioIntoVideo } from '../utils/videoMux';
 
 type ChatMessage = {
   id: string;
@@ -23,8 +21,6 @@ type ChatMessage = {
   imageDataUrl?: string;
   audioFileName?: string;
   generatedImageDataUrl?: string;
-  generatedVideoUrl?: string;
-  generatedVideoFilename?: string;
   audioBase64?: string;
 };
 
@@ -48,30 +44,8 @@ async function fileToBase64(file: File): Promise<string> {
   return dataUrl.slice(dataUrl.indexOf(',') + 1);
 }
 
-function base64ToFile(base64: string, name: string, mimeType: string): File {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return new File([bytes], name, { type: mimeType });
-}
-
 function isImageGenerationRequest(text: string): boolean {
   return /\b(?:generate|create|make|draw|paint|design)\b[\s\S]{0,80}\b(?:image|picture|photo|illustration)\b|\b(?:image|picture|photo|illustration)\b[\s\S]{0,80}\b(?:generate|create|make|draw|paint)\b|(?:ছবি|ইমেজ).{0,50}(?:তৈরি|বানাও|আঁক)|(?:তৈরি|বানাও|আঁক).{0,50}(?:ছবি|ইমেজ)/i.test(text);
-}
-
-function isVideoGenerationRequest(text: string): boolean {
-  return /\b(?:generate|create|make|produce|turn|convert)\b[\s\S]{0,80}\b(?:video|clip|film)\b|\b(?:video|clip|film)\b[\s\S]{0,80}\b(?:generate|create|make|produce)\b|ভিডিও.{0,50}(?:তৈরি|বানাও|কর)|(?:তৈরি|বানাও).{0,50}ভিডিও/i.test(text);
-}
-
-function getGeminiAudioMimeType(file: File): string {
-  const mimeType = file.type.toLowerCase().split(';')[0];
-  if (mimeType === 'audio/mp4' || mimeType === 'audio/x-m4a') return 'audio/m4a';
-  if (mimeType === 'audio/x-wav' || mimeType === 'audio/wave') return 'audio/wav';
-  if (mimeType === 'audio/x-flac') return 'audio/flac';
-  if (mimeType === 'audio/x-aac') return 'audio/aac';
-  return mimeType;
 }
 
 async function prepareImage(file: File): Promise<string> {
@@ -79,19 +53,14 @@ async function prepareImage(file: File): Promise<string> {
   if (file.size > 20 * 1024 * 1024) throw new Error('Choose an image smaller than 20 MB.');
 
   const bitmap = await createImageBitmap(file);
-  const width = 720;
-  const height = 1280;
-  const scale = Math.min(width / bitmap.width, height / bitmap.height);
+  const maxSide = 1280;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not prepare this image.');
-  context.fillStyle = '#000';
-  context.fillRect(0, 0, width, height);
-  const scaledWidth = Math.round(bitmap.width * scale);
-  const scaledHeight = Math.round(bitmap.height * scale);
-  context.drawImage(bitmap, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
 
   const resized = await new Promise<Blob>((resolve, reject) => {
@@ -118,7 +87,6 @@ export const AICopilot: React.FC = () => {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const videoUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -127,15 +95,14 @@ export const AICopilot: React.FC = () => {
   useEffect(() => () => {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
     streamRef.current?.getTracks().forEach((track) => track.stop());
-    videoUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
   const handleAttachmentSelection = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     if (file.type.startsWith('audio/')) {
-      if (file.size > 100 * 1024 * 1024) {
-        setError('Audio must be 100 MB or smaller.');
+      if (file.size > 4 * 1024 * 1024) {
+        setError('Audio must be 4 MB or smaller to transcribe.');
         return;
       }
       setAttachedAudio(file);
@@ -148,99 +115,12 @@ export const AICopilot: React.FC = () => {
     }
   };
 
-  const handleGenerateVideo = async (prompt: string, uploadedAudio: File | null, imageDataUrl: string | null): Promise<ChatMessage> => {
-    let sourceAudio = uploadedAudio;
-    if (sourceAudio && sourceAudio.size > 10 * 1024 * 1024) throw new Error('Audio must be 10 MB or smaller for AI video generation. Add an image to create a video directly from your image and audio.');
-    if (!sourceAudio) {
-      setTaskStatus('Writing video narration...');
-      const { response: scriptResponse, data: scriptData } = await postJson('/api/guide-ask', {
-        action: 'video-script',
-        prompt,
-      });
-      if (!scriptResponse.ok) throw new Error(scriptData.error || 'Could not write video narration.');
-
-      const { response: speechResponse, data: speechData } = await postJson('/api/guide-ask', {
-        action: 'speak',
-        text: scriptData.script,
-      });
-      if (!speechResponse.ok) throw new Error(speechData.error || 'Could not create video narration.');
-      sourceAudio = base64ToFile(speechData.audioBase64, 'voiceover.mp3', speechData.mimeType || 'audio/mpeg');
-    }
-
-    if (sourceAudio.size > 10 * 1024 * 1024) throw new Error('Audio must be 10 MB or smaller.');
-    const transcriptionFormats = new Set(['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/m4a', 'audio/ogg', 'audio/webm', 'audio/flac']);
-    const analysisAudio = sourceAudio.size > 3 * 1024 * 1024 || !transcriptionFormats.has(getGeminiAudioMimeType(sourceAudio))
-      ? await compressAudioForAnalysis(sourceAudio)
-      : sourceAudio;
-
-    setTaskStatus('Analyzing audio and planning scenes...');
-    const { response: startResponse, data: startData } = await postJson('/api/audio-to-video', {
-      action: 'start',
-      audioBase64: await fileToBase64(analysisAudio),
-      mimeType: getGeminiAudioMimeType(analysisAudio) || 'audio/mpeg',
-      visualDirection: prompt.slice(0, 500),
-      aspectRatio: '9:16',
-      ...(imageDataUrl ? {
-        imageBase64: imageDataUrl.slice(imageDataUrl.indexOf(',') + 1),
-        imageMimeType: imageDataUrl.slice(5, imageDataUrl.indexOf(';')),
-      } : {}),
-    });
-    if (!startResponse.ok) throw new Error(startData.error || 'Could not start video generation.');
-
-    let stage = startData.stage as string;
-    let operationId = startData.operationId as string;
-    let videoBase64: string | undefined;
-    for (let attempt = 0; attempt < 90; attempt += 1) {
-      setTaskStatus('Generating video...');
-      await new Promise((resolve) => window.setTimeout(resolve, 4000));
-      const { response, data } = await postJson('/api/audio-to-video', {
-        action: 'poll',
-        stage,
-        operationId,
-        aspectRatio: '9:16',
-        visualDirection: prompt.slice(0, 500),
-      });
-      if (!response.ok) throw new Error(data.error || 'Video generation failed.');
-      if (data.done) {
-        videoBase64 = data.videoBase64;
-        break;
-      }
-      stage = data.stage;
-      operationId = data.operationId;
-    }
-    if (!videoBase64) throw new Error('Video generation took too long. Please try again.');
-
-    setTaskStatus('Finishing video...');
-    const generatedVideo = base64ToFile(videoBase64, 'generated-video.mp4', 'video/mp4');
-    const finalVideo = await muxAudioIntoVideo(generatedVideo, sourceAudio);
-    const filename = `${sourceAudio.name.replace(/\.[^.]+$/, '') || 'voice'}-video.mp4`;
-    const historyItem: GeneratedVideoHistoryItem = {
-      id: crypto.randomUUID(),
-      video: finalVideo,
-      audioName: sourceAudio.name,
-      filename,
-      aspectRatio: '9:16',
-      createdAt: Date.now(),
-    };
-    await saveVideoHistoryItem(historyItem);
-    const videoUrl = URL.createObjectURL(finalVideo);
-    videoUrlsRef.current.push(videoUrl);
-    return {
-      id: crypto.randomUUID(),
-      role: 'assistant',
-      content: 'Video generated.',
-      generatedVideoUrl: videoUrl,
-      generatedVideoFilename: filename,
-    };
-  };
-
-  const handleSend = async (event?: React.FormEvent) => {
+  const handleSend = async (event?: React.FormEvent, overrideText?: string) => {
     event?.preventDefault();
-    const text = draft.trim();
+    const text = (overrideText ?? draft).trim();
     if ((!text && !attachedImage && !attachedAudio) || isLoading) return;
-    const wantsVideo = isVideoGenerationRequest(text) || Boolean(attachedAudio && (!text || attachedImage));
-    const wantsImage = !wantsVideo && isImageGenerationRequest(text);
-    if (attachedAudio && !wantsVideo && attachedAudio.size > 4 * 1024 * 1024) {
+    const wantsImage = isImageGenerationRequest(text);
+    if (attachedAudio && attachedAudio.size > 4 * 1024 * 1024) {
       setError('Audio must be 4 MB or smaller to transcribe.');
       return;
     }
@@ -248,7 +128,7 @@ export const AICopilot: React.FC = () => {
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
-      content: text || (attachedAudio ? 'Create a video from this audio.' : 'Please analyze this image.'),
+      content: text || (attachedAudio ? 'Please transcribe this audio and help me with it.' : 'Please analyze this image.'),
       imageDataUrl: attachedImage || undefined,
       audioFileName: attachedAudio?.name,
     };
@@ -261,10 +141,7 @@ export const AICopilot: React.FC = () => {
     setIsLoading(true);
 
     try {
-      if (wantsVideo) {
-        const videoMessage = await handleGenerateVideo(text || userMessage.content, attachedAudio, attachedImage);
-        setMessages((current) => [...current, videoMessage]);
-      } else if (wantsImage) {
+      if (wantsImage) {
         setTaskStatus('Creating image...');
         const { response, data } = await postJson('/api/guide-ask', {
           action: 'image',
@@ -388,9 +265,10 @@ export const AICopilot: React.FC = () => {
   };
 
   const suggestions = [
-    'Explain a difficult topic in simple terms',
-    'Help me write a professional email',
-    'Translate a sentence into another language',
+    'How do I make a 1-minute Bangla mystery voice?',
+    'Give me a funny story idea for a 1-minute voice',
+    'Which voice and style should I use for a horror story?',
+    '১ মিনিটের রহস্যের গল্পের script লিখে দাও',
   ];
 
   return (
@@ -401,8 +279,8 @@ export const AICopilot: React.FC = () => {
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-sm font-semibold">AI Copilot</h1>
-            <p className="text-[10px] text-purple-300/60">Powered by Kausar Mia</p>
+            <h1 className="text-sm font-semibold">Ask AI — Help & Ideas</h1>
+            <p className="text-[10px] text-purple-300/60">Ask how to use Voice-Maker, or get story ideas · Powered by Kausar Mia</p>
           </div>
         </div>
       </header>
@@ -412,14 +290,15 @@ export const AICopilot: React.FC = () => {
           <div className="mx-auto w-full max-w-2xl space-y-5">
             <div className="text-center">
               <Sparkles className="mx-auto mb-3 h-6 w-6 text-emerald-300" />
-              <h2 className="text-2xl font-semibold text-white">What can I help with?</h2>
+              <h2 className="text-2xl font-semibold text-white">কী সাহায্য লাগবে?</h2>
+              <p className="mt-2 text-sm text-purple-200/70">Tool ব্যবহার, voice/style বাছাই, বা funny ও রহস্যের গল্পের idea — যেকোনো কিছু জিজ্ঞেস করুন।</p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
-                  onClick={() => setDraft(suggestion)}
+                  onClick={() => void handleSend(undefined, suggestion)}
                   className="min-h-16 rounded-xl border border-[#2B1A52] bg-[#120B27] p-3 text-left text-xs text-purple-100/80 transition-colors hover:border-[#8B5CF6] hover:bg-[#1A1038]"
                 >
                   {suggestion}
@@ -450,32 +329,14 @@ export const AICopilot: React.FC = () => {
                     <img src={message.generatedImageDataUrl} alt="AI-generated result" className="max-h-[560px] w-full rounded-xl object-contain" />
                     <a
                       href={message.generatedImageDataUrl}
-                      download="voicemack-image.png"
+                      download="voice-maker-image.png"
                       className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#392269] px-3 text-xs font-medium text-purple-100 hover:bg-[#1A1038]"
                     >
                       <Download className="h-3.5 w-3.5" /> Download image
                     </a>
                   </div>
                 )}
-                {message.generatedVideoUrl && (
-                  <div className="space-y-2">
-                    <video
-                      controls
-                      playsInline
-                      src={message.generatedVideoUrl}
-                      className="max-h-[560px] w-full rounded-xl bg-black"
-                      style={{ aspectRatio: '9 / 16' }}
-                    />
-                    <a
-                      href={message.generatedVideoUrl}
-                      download={message.generatedVideoFilename || 'voicemack-video.mp4'}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#392269] px-3 text-xs font-medium text-purple-100 hover:bg-[#1A1038]"
-                    >
-                      <Download className="h-3.5 w-3.5" /> Download video
-                    </a>
-                  </div>
-                )}
-                {message.role === 'assistant' && message.content && !message.generatedImageDataUrl && !message.generatedVideoUrl && (
+                {message.role === 'assistant' && message.content && !message.generatedImageDataUrl && (
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
@@ -546,8 +407,8 @@ export const AICopilot: React.FC = () => {
             }
           }}
           rows={2}
-          placeholder="Message, ask for an image or video, or attach media..."
-          aria-label="Message AI Copilot"
+          placeholder="Ask how to use Voice-Maker, or get a story idea..."
+          aria-label="Message Ask AI"
           className="max-h-40 min-h-12 w-full resize-y bg-transparent px-3 py-2 text-sm text-white outline-none placeholder:text-purple-300/40"
         />
         <div className="flex items-center justify-between gap-2 border-t border-purple-900/30 pt-2">

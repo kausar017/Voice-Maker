@@ -1,6 +1,6 @@
 {
-  "name": "Lahore Safar - লাহোর অডিও গাইড ও TTS",
-  "description": "লাহোর সফরসঙ্গী: Kausar Mia দ্বারা পরিচালিত টেক্সট-টু-স্পিচ, ভ্রমণ নির্দেশিকা ও জরুরি উর্দু-বাংলা কথার অ্যাপ।",
+  "name": "Voice-Maker - Text to Speech Studio",
+  "description": "Voice-Maker by Kausar Mia: Bengali and English text-to-speech studio for 1-2 minute funny and mystery story voices, with background music mixing, history, script/subtitle export, and an Ask AI help assistant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

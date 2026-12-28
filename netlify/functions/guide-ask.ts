@@ -71,7 +71,7 @@ async function handleChat(body: Record<string, any>, apiKey: string): Promise<Ne
   const openAIMessages = [
     {
       role: 'system',
-      content: 'You are a helpful, accurate, and thoughtful general-purpose assistant. Answer in the same language as the user unless asked otherwise. You can analyze attached images. Be clear about uncertainty and never claim to have generated an image unless an image-generation result is provided.',
+      content: 'You are the built-in Ask AI assistant inside Voice-Maker, a text-to-speech studio by Kausar Mia. Your main job is helping the user use Voice-Maker and giving content ideas. Voice-Maker features: type or paste a script (Bengali or English) in TTS Studio; long 1-2 minute scripts are automatically split into parts, generated part by part, and merged into one downloadable audio; 5 voices (Kore female warm, Puck male energetic, Zephyr clear, Fenrir deep male, Charon cinematic male); style presets including Bangla Funny and Mystery/Horror; expression chips like <laugh> and <breath>; optional AI or uploaded background music mixed under the voice; History keeps generated audio in the browser; Export buttons download the script as .txt and estimated-timing subtitles as .srt for video making. There is no video generation inside Voice-Maker. Recommend Fenrir or Charon with Mystery/Horror for mystery stories, and Puck with Bangla Funny for comedy. When asked for a story idea or script, give an original 1-2 minute script (about 130-260 Bengali words) with a strong first-line hook and a twist ending, ready to paste into TTS Studio. Answer in the same language as the user; if they write Bengali or Roman Bangla, reply in Bengali script. You can also analyze attached images. Be clear about uncertainty and never claim to have generated an image unless an image-generation result is provided.',
     },
     ...messages.map((message) => ({
       role: message.role,
@@ -166,33 +166,6 @@ async function handleSpeech(body: Record<string, any>, apiKey: string): Promise<
   return jsonResponse(200, { audioBase64, mimeType: 'audio/mpeg' });
 }
 
-async function handleVideoScript(body: Record<string, any>, apiKey: string): Promise<NetlifyResponse> {
-  if (typeof body.prompt !== 'string' || !body.prompt.trim()) {
-    return jsonResponse(400, { error: 'Describe the video you want to create.' });
-  }
-  if (body.prompt.length > 4000) {
-    return jsonResponse(400, { error: 'Video prompts must be 4,000 characters or shorter.' });
-  }
-
-  const response = await openAIRequest('chat/completions', apiKey, jsonRequest({
-    model: process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini',
-    messages: [
-      {
-        role: 'system',
-        content: 'Write a vivid, concise voiceover script for a short video based on the user request. Reply in the same language as the request. Return only the narration, with natural spoken phrasing and no production notes.',
-      },
-      { role: 'user', content: body.prompt.trim() },
-    ],
-    max_completion_tokens: 400,
-  }));
-  const data = await readOpenAIResponse(response);
-  const script = data.choices?.[0]?.message?.content;
-  if (typeof script !== 'string' || !script.trim()) {
-    return jsonResponse(502, { error: 'OpenAI returned an empty narration script.' });
-  }
-  return jsonResponse(200, { script });
-}
-
 export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
   if (event.httpMethod !== 'POST') {
     return jsonResponse(405, { error: 'Method not allowed.' });
@@ -213,13 +186,11 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
         return await handleTranscription(body, apiKey);
       case 'speak':
         return await handleSpeech(body, apiKey);
-      case 'video-script':
-        return await handleVideoScript(body, apiKey);
       default:
-        return jsonResponse(400, { error: 'Unknown Copilot action.' });
+        return jsonResponse(400, { error: 'Unknown Ask AI action.' });
     }
   } catch (error: unknown) {
-    console.error('OpenAI Copilot request failed:', error);
+    console.error('OpenAI Ask AI request failed:', error);
     return jsonResponse(502, {
       error: error instanceof Error ? error.message : 'The OpenAI request failed.',
     });

@@ -15,8 +15,21 @@ import {
   Upload,
   X,
   Star,
+  Laugh,
+  Ghost,
+  FileText,
+  Captions,
 } from 'lucide-react';
-import { VOICE_PROFILES, STYLE_PRESETS, QUICK_PROMPTS } from '../data/lahoreData';
+import { VOICE_PROFILES, STYLE_PRESETS, QUICK_PROMPTS } from '../data/voiceData';
+import {
+  buildSrtSubtitles,
+  containsBengali,
+  countWords,
+  estimateDurationSeconds,
+  formatDuration,
+  splitScriptIntoChunks,
+} from '../utils/scriptTools';
+import { mergeAudioPartsBase64 } from '../utils/wavMerge';
 import microphoneImage from '../assets/images/microphone_glow_violet_1790654219590.jpg';
 import { AudioPlayer } from './AudioPlayer';
 import { postJson } from '../utils/api';
@@ -42,14 +55,15 @@ interface BackgroundTrack {
 }
 
 export const TTSStudio: React.FC<TTSStudioProps> = ({
-  initialText = 'Welcome to VoiceMack! Experience the next generation of realistic speech synthesis.',
+  initialText = 'Welcome to Voice-Maker! Experience the next generation of realistic speech synthesis.',
   onNavigateToHistory,
   onAudioGenerated,
 }) => {
   const [inputText, setInputText] = useState(initialText);
-  const [selectedVoice, setSelectedVoice] = useState('Kore');
-  const [selectedStyle, setSelectedStyle] = useState('warm');
+  const [selectedVoice, setSelectedVoice] = useState('Fenrir');
+  const [selectedStyle, setSelectedStyle] = useState('mystery-horror');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState<{ current: number; total: number } | null>(null);
   const [currentAudio, setCurrentAudio] = useState<{
     id: string;
     base64: string;
@@ -147,102 +161,97 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   const activeStyleObj =
     STYLE_PRESETS.find((s) => s.id === selectedStyle) || STYLE_PRESETS[0];
 
+  const generateChunk = async (chunkText: string, voiceToUse: string): Promise<string> => {
+    const cacheKey = `${voiceToUse}::${chunkText}::${activeStyleObj.value}`;
+    const cachedBase64 = getCachedAudio(cacheKey);
+    if (cachedBase64) return cachedBase64;
+
+    let lastError: Error | null = null;
+    // One automatic retry for transient failures; quota errors stop at once
+    // so the countdown can take over. Finished parts stay cached, so
+    // pressing Generate again resumes instead of starting over.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { response, data } = await postJson('/api/tts', {
+          text: chunkText,
+          voice: voiceToUse,
+          style: activeStyleObj.value,
+        });
+        if (!response.ok) {
+          if (response.status === 429 || data.isQuotaExceeded) {
+            const waitTime = data.retrySeconds || 56;
+            setQuotaCountdown(waitTime);
+            throw new Error(
+              `Gemini TTS free tier limit reached. Please wait ${waitTime}s, then press Generate again — finished parts are kept.`
+            );
+          }
+          throw new Error(data.error || 'Failed to generate speech audio.');
+        }
+        if (!data.audioBase64) throw new Error('No audio data received from the speech model.');
+        setCachedAudio(cacheKey, data.audioBase64);
+        return data.audioBase64 as string;
+      } catch (err: any) {
+        lastError = err instanceof Error ? err : new Error('Unable to generate audio.');
+        if (quotaCountdown !== null || /free tier limit/i.test(lastError.message)) throw lastError;
+        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
+    throw lastError || new Error('Unable to generate audio. Please try again.');
+  };
+
   const handleGenerateTTS = async (
     textToSpeak = inputText,
     voiceToUse = selectedVoice
   ) => {
-    if (!textToSpeak.trim()) {
+    const script = textToSpeak.trim();
+    if (!script) {
       setErrorMsg('Please enter some text to generate audio.');
       return;
     }
 
     setErrorMsg(null);
-  const voiceLabel = voiceToUse;
-
-    // Check client-side cache first
-    const cacheKey = `${voiceToUse}::${textToSpeak.trim()}::${activeStyleObj.value}`;
-    const cachedBase64 = getCachedAudio(cacheKey);
-    if (cachedBase64) {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const createdAt = Date.now();
-      const historyItem: GeneratedAudioHistoryItem = {
-        id,
-        text: textToSpeak.trim(),
-        voice: voiceLabel,
-        base64: cachedBase64,
-        mimeType: 'audio/wav',
-        createdAt,
-      };
-      setCurrentAudio({
-        id,
-        base64: cachedBase64,
-        text: textToSpeak.trim(),
-        voice: voiceLabel,
-        createdAt,
-        modelUsed: 'gemini-3.8-flash-tts (cached)',
-      });
-      onAudioGenerated?.(historyItem);
-      return;
-    }
-
     setIsGenerating(true);
+    const chunks = splitScriptIntoChunks(script);
+    setGenerationProgress(chunks.length > 1 ? { current: 1, total: chunks.length } : null);
 
     try {
-      const { response, data } = await postJson('/api/tts', {
-        text: textToSpeak.trim(),
+      const parts: string[] = [];
+      for (let index = 0; index < chunks.length; index += 1) {
+        setGenerationProgress(chunks.length > 1 ? { current: index + 1, total: chunks.length } : null);
+        parts.push(await generateChunk(chunks[index], voiceToUse));
+      }
+      const mergedBase64 = await mergeAudioPartsBase64(parts);
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const createdAt = Date.now();
+      setCurrentAudio({
+        id,
+        base64: mergedBase64,
+        text: script,
         voice: voiceToUse,
-        style: activeStyleObj.value,
+        createdAt,
+        modelUsed: chunks.length > 1 ? `gemini-tts (${chunks.length} parts merged)` : 'gemini-tts',
       });
-
-      if (!response.ok) {
-        if (response.status === 429 || data.isQuotaExceeded) {
-          const waitTime = data.retrySeconds || 56;
-          setQuotaCountdown(waitTime);
-          throw new Error(
-            `Gemini TTS free tier limit reached. Please wait ${waitTime}s or use the browser speech fallback below.`
-          );
-        }
-        throw new Error(data.error || 'Failed to generate speech audio.');
-      }
-
-      if (data.audioBase64) {
-        setCachedAudio(cacheKey, data.audioBase64);
-        const mimeType = data.mimeType || 'audio/wav';
-        const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const createdAt = Date.now();
-
-        const newAudio = {
-          id,
-          base64: data.audioBase64,
-          text: textToSpeak.trim(),
-          voice: voiceLabel,
-          createdAt,
-          modelUsed: data.modelUsed || 'gemini-3.8-flash-tts',
-        };
-        setCurrentAudio(newAudio);
-        onAudioGenerated?.({
-          id,
-          text: newAudio.text,
-          voice: newAudio.voice,
-          base64: newAudio.base64,
-          mimeType,
-          createdAt,
-        });
-      }
+      onAudioGenerated?.({
+        id,
+        text: script,
+        voice: voiceToUse,
+        base64: mergedBase64,
+        mimeType: 'audio/wav',
+        createdAt,
+      });
     } catch (err: any) {
       console.error('TTS Generation error:', err);
-      setErrorMsg(
-        err.message || 'Unable to generate audio. Please try again.'
-      );
+      setErrorMsg(err.message || 'Unable to generate audio. Please try again.');
     } finally {
       setIsGenerating(false);
+      setGenerationProgress(null);
     }
   };
 
   const handleBrowserFallbackSpeak = (text = inputText) => {
     setIsBrowserSpeaking(true);
     playBrowserSpeech(text, {
-      lang: 'en-US',
+      lang: containsBengali(text) ? 'bn-BD' : 'en-US',
       onEnd: () => setIsBrowserSpeaking(false),
       onError: () => setIsBrowserSpeaking(false),
     });
@@ -291,9 +300,41 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
     }
   };
 
+  const scriptStats = {
+    characters: inputText.length,
+    words: countWords(inputText),
+    durationSeconds: estimateDurationSeconds(inputText),
+    parts: splitScriptIntoChunks(inputText).length,
+  };
+
+  const downloadTextFile = (filename: string, content: string, type: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadScript = () => {
+    if (!inputText.trim()) return;
+    downloadTextFile('voice-maker-script.txt', `${inputText.trim()}\n`, 'text/plain;charset=utf-8');
+  };
+
+  const handleDownloadSubtitles = () => {
+    if (!inputText.trim()) return;
+    downloadTextFile(
+      'voice-maker-subtitles.srt',
+      buildSrtSubtitles(inputText, scriptStats.durationSeconds),
+      'text/plain;charset=utf-8'
+    );
+  };
+
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-5 text-white pb-24">
-      {/* App Header: Waveform Logo + VoiceMack + Settings Icon */}
+    <div className="w-full max-w-6xl mx-auto space-y-5 text-white pb-24 sm:pb-10">
+      {/* App Header: Waveform Logo + Voice-Maker + Settings Icon */}
       <div className="flex items-center justify-between pt-1 pb-2">
         <div className="flex items-center gap-2.5">
           {/* Waveform Bars matching mockup */}
@@ -306,7 +347,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
           <div>
             <div className="flex items-center text-lg sm:text-xl font-bold tracking-tight">
               <span className="text-white">Voice</span>
-              <span className="text-[#A855F7]">Mack</span>
+              <span className="text-[#A855F7]">-Maker</span>
             </div>
             <p className="text-[10px] text-purple-300/70 font-medium -mt-0.5">
               Text to Speech
@@ -334,7 +375,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             Converter
           </h2>
           <p className="text-xs sm:text-[13px] text-purple-200/80 leading-relaxed font-sans max-w-xs">
-            Convert any text into realistic human speech — preview with custom styles, adjust pacing, or download studio-quality audio.
+            বাংলা funny ও রহস্যের গল্পসহ যেকোনো script থেকে ১–২ মিনিটের voice বানান — long script auto part-by-part তৈরি হয়ে এক audio হবে।
           </p>
         </div>
 
@@ -349,19 +390,22 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         </div>
       </div>
 
+      <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start">
+        <div className="space-y-5 min-w-0">
       {/* Textarea Input Card matching mockup */}
       <div className="relative bg-[#120B27] rounded-2xl border border-[#2B1A52] p-4 shadow-lg focus-within:border-[#8B5CF6] transition-all">
         <textarea
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          placeholder="Type your text here..."
-          rows={3}
+          placeholder="এখানে আপনার গল্পের script লিখুন বা paste করুন..."
+          rows={8}
           className="w-full bg-transparent text-white text-sm placeholder:text-purple-300/40 outline-none resize-none font-sans leading-relaxed"
         />
 
         <div className="flex items-center justify-between pt-2 border-t border-purple-900/20 text-xs">
-          <span className="text-[11px] text-purple-400/60 font-mono">
-            {inputText.length} characters
+          <span className="text-[11px] text-purple-300/70 font-mono">
+            {scriptStats.characters} characters · {scriptStats.words} words · ≈{formatDuration(scriptStats.durationSeconds)}
+            {scriptStats.parts > 1 ? ` · ${scriptStats.parts} parts` : ''}
           </span>
           <button
             onClick={() => setInputText(QUICK_PROMPTS[Math.floor(Math.random() * QUICK_PROMPTS.length)])}
@@ -407,124 +451,6 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               {label}
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* Choose a Voice Section matching mockup */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2 text-sm font-bold text-white px-1">
-          <div className="flex items-center gap-0.5 text-[#A855F7]">
-            <span className="w-0.5 h-2 bg-current rounded-full" />
-            <span className="w-0.5 h-3.5 bg-current rounded-full" />
-            <span className="w-0.5 h-2 bg-current rounded-full" />
-          </div>
-          <span>Choose a Voice</span>
-        </div>
-
-        {/* 5 Voice Persona Cards */}
-        <div className="space-y-2">
-          {VOICE_PROFILES.map((voice) => {
-            const isSelected = selectedVoice === voice.id;
-            return (
-              <div
-                key={voice.id}
-                onClick={() => setSelectedVoice(voice.id)}
-                className={`p-3 rounded-2xl cursor-pointer transition-all flex items-center justify-between border ${
-                  isSelected
-                    ? 'bg-[#191038] border-[#8B5CF6] shadow-[0_0_18px_rgba(139,92,246,0.35)]'
-                    : 'bg-[#120B27] border-[#2B1A52] hover:bg-[#160E30]'
-                }`}
-              >
-                {/* Left: Avatar Letter Badge + Photo Avatar + Name & Subtitle */}
-                <div className="flex items-center gap-3">
-                  {/* Avatar Letter circle */}
-                  <div className="w-8 h-8 rounded-full bg-[#6D28D9] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
-                    {voice.initial}
-                  </div>
-
-                  {/* Photo Avatar */}
-                  <div className="w-10 h-10 rounded-full overflow-hidden border border-purple-500/40 shrink-0 bg-purple-950">
-                    <img
-                      src={voice.avatar}
-                      alt={voice.name}
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-sm text-white leading-tight">
-                      {voice.name}
-                    </h3>
-                    <p className="text-xs text-purple-300/70">{voice.subLabel}</p>
-                  </div>
-                </div>
-
-                {/* Right: Tag Badge + Custom Radio Button matching mockup */}
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#2A1852] text-[#D8B4FE] border border-purple-700/30">
-                    {voice.tag}
-                  </span>
-
-                  {/* Radio Indicator */}
-                  <div className="text-purple-400">
-                    {isSelected ? (
-                      <div className="w-5 h-5 rounded-full border-2 border-[#A855F7] flex items-center justify-center">
-                        <div className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" />
-                      </div>
-                    ) : (
-                      <div className="w-5 h-5 rounded-full border-2 border-purple-800/60" />
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Voice Style Presets Section (2x2 Grid) matching mockup */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-1.5 text-sm font-bold text-white px-1">
-          <Star className="h-3.5 w-3.5 fill-amber-400/20 text-amber-400" />
-          <span>Voice Style Presets</span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {STYLE_PRESETS.map((preset) => {
-            const isSelected = selectedStyle === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => setSelectedStyle(preset.id)}
-                className={`p-3 rounded-2xl text-left transition-all border flex items-start gap-2.5 ${
-                  isSelected
-                    ? 'bg-[#1C123D] border-[#8B5CF6] shadow-[0_0_12px_rgba(139,92,246,0.25)]'
-                    : 'bg-[#120B27] border-[#2B1A52] hover:bg-[#160E30]'
-                }`}
-              >
-                <div
-                  className={`mt-0.5 shrink-0 ${
-                    isSelected ? 'text-[#C084FC]' : 'text-purple-400/70'
-                  }`}
-                >
-                  {preset.id === 'warm' && <Sun className="w-4 h-4" />}
-                  {preset.id === 'storyteller' && <Landmark className="w-4 h-4" />}
-                  {preset.id === 'local' && <Car className="w-4 h-4" />}
-                  {preset.id === 'slow' && <Volume2 className="w-4 h-4" />}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">
-                    {preset.titleBn}
-                  </div>
-                  <div className="text-[11px] text-purple-300/60 truncate">
-                    {preset.subtitleEn}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -628,6 +554,133 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         {musicError && <p role="alert" className="text-xs text-rose-300">{musicError}</p>}
       </section>
 
+        </div>
+        <div className="space-y-5 min-w-0">
+      {/* Choose a Voice Section matching mockup */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-sm font-bold text-white px-1">
+          <div className="flex items-center gap-0.5 text-[#A855F7]">
+            <span className="w-0.5 h-2 bg-current rounded-full" />
+            <span className="w-0.5 h-3.5 bg-current rounded-full" />
+            <span className="w-0.5 h-2 bg-current rounded-full" />
+          </div>
+          <span>Choose a Voice</span>
+        </div>
+
+        {/* 5 Voice Persona Cards */}
+        <div className="space-y-2">
+          {VOICE_PROFILES.map((voice) => {
+            const isSelected = selectedVoice === voice.id;
+            return (
+              <button
+                key={voice.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedVoice(voice.id)}
+                className={`w-full p-3 rounded-2xl cursor-pointer text-left transition-all flex items-center justify-between border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] ${
+                  isSelected
+                    ? 'bg-[#191038] border-[#8B5CF6] shadow-[0_0_18px_rgba(139,92,246,0.35)]'
+                    : 'bg-[#120B27] border-[#2B1A52] hover:bg-[#160E30]'
+                }`}
+              >
+                {/* Left: Avatar Letter Badge + Photo Avatar + Name & Subtitle */}
+                <div className="flex items-center gap-3">
+                  {/* Avatar Letter circle */}
+                  <div className="w-8 h-8 rounded-full bg-[#6D28D9] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
+                    {voice.initial}
+                  </div>
+
+                  {/* Photo Avatar */}
+                  <div className="w-10 h-10 rounded-full overflow-hidden border border-purple-500/40 shrink-0 bg-purple-950">
+                    <img
+                      src={voice.avatar}
+                      alt={voice.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="font-bold text-sm text-white leading-tight">
+                      {voice.name}
+                    </h3>
+                    <p className="text-xs text-purple-300/70">{voice.subLabel}</p>
+                  </div>
+                </div>
+
+                {/* Right: Tag Badge + Custom Radio Button matching mockup */}
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#2A1852] text-[#D8B4FE] border border-purple-700/30">
+                    {voice.tag}
+                  </span>
+
+                  {/* Radio Indicator */}
+                  <div className="text-purple-400">
+                    {isSelected ? (
+                      <div className="w-5 h-5 rounded-full border-2 border-[#A855F7] flex items-center justify-center">
+                        <div className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" />
+                      </div>
+                    ) : (
+                      <div className="w-5 h-5 rounded-full border-2 border-purple-800/60" />
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Voice Style Presets Section matching mockup */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-white px-1">
+          <Star className="h-3.5 w-3.5 fill-amber-400/20 text-amber-400" />
+          <span>Voice Style Presets</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {STYLE_PRESETS.map((preset) => {
+            const isSelected = selectedStyle === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setSelectedStyle(preset.id)}
+                className={`p-3 rounded-2xl text-left transition-all border flex items-start gap-2.5 ${
+                  isSelected
+                    ? 'bg-[#1C123D] border-[#8B5CF6] shadow-[0_0_12px_rgba(139,92,246,0.25)]'
+                    : 'bg-[#120B27] border-[#2B1A52] hover:bg-[#160E30]'
+                }`}
+              >
+                <div
+                  className={`mt-0.5 shrink-0 ${
+                    isSelected ? 'text-[#C084FC]' : 'text-purple-400/70'
+                  }`}
+                >
+                  {preset.id === 'bangla-funny' && <Laugh className="w-4 h-4" />}
+                  {preset.id === 'mystery-horror' && <Ghost className="w-4 h-4" />}
+                  {preset.id === 'warm' && <Sun className="w-4 h-4" />}
+                  {preset.id === 'storyteller' && <Landmark className="w-4 h-4" />}
+                  {preset.id === 'local' && <Car className="w-4 h-4" />}
+                  {preset.id === 'slow' && <Volume2 className="w-4 h-4" />}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">
+                    {preset.titleBn}
+                  </div>
+                  <div className="text-[11px] text-purple-300/60 truncate">
+                    {preset.subtitleEn}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+        </div>
+      </div>
+
       {/* Quota Exceeded / Rate Limit Alert with Live Countdown */}
       {quotaCountdown !== null && quotaCountdown > 0 && (
         <div className="p-3.5 rounded-2xl bg-amber-950/40 border border-amber-600/50 text-amber-200 text-xs flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
@@ -651,7 +704,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               className={`w-3.5 h-3.5 ${isBrowserSpeaking ? 'animate-pulse' : ''}`}
             />
             <span>
-              {isBrowserSpeaking ? 'Speaking...' : '🔊 Play Browser Voice'}
+              {isBrowserSpeaking ? 'Speaking...' : 'Play Browser Voice'}
             </span>
           </button>
         </div>
@@ -683,7 +736,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         {isGenerating ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Generating speech audio...</span>
+            <span>{generationProgress ? `Generating part ${generationProgress.current}/${generationProgress.total}...` : 'Generating speech audio...'}</span>
           </>
         ) : quotaCountdown !== null && quotaCountdown > 0 ? (
           <>
@@ -716,6 +769,28 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         autoPlay={true}
       />
 
+      {/* Export package: script + estimated subtitles for video making */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-purple-200/80">Export for video:</span>
+        <button
+          type="button"
+          onClick={handleDownloadScript}
+          disabled={!inputText.trim()}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#392269] bg-[#120B27] px-3 text-xs font-semibold text-purple-100 transition-colors hover:border-[#8B5CF6] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <FileText className="h-4 w-4 text-emerald-300" /> Script (.txt)
+        </button>
+        <button
+          type="button"
+          onClick={handleDownloadSubtitles}
+          disabled={!inputText.trim()}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#392269] bg-[#120B27] px-3 text-xs font-semibold text-purple-100 transition-colors hover:border-[#8B5CF6] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Captions className="h-4 w-4 text-emerald-300" /> Subtitles (.srt, estimated timing)
+        </button>
+        <span className="text-[11px] text-purple-300/50">Download the audio above, then hand audio + script to your video editor.</span>
+      </div>
+
       {/* Information Modal */}
       {showInfoModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -733,7 +808,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               </button>
             </div>
             <p className="text-xs text-purple-200/80 leading-relaxed">
-              Powered by Kausar Mia, VoiceMack turns your text into expressive speech with a choice of natural-sounding voices.
+              Powered by Kausar Mia, Voice-Maker turns your text into expressive speech with a choice of natural-sounding voices.
             </p>
             <div className="text-xs text-purple-300/70 space-y-1.5 bg-[#1B113B] p-3 rounded-xl border border-purple-800/40">
               <div>• <strong>Kore:</strong> Calm, warm and soothing female persona</div>

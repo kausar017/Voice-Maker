@@ -3,7 +3,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
-import { handler as audioToVideoHandler } from './netlify/functions/audio-to-video';
 import { handler as guideAskHandler } from './netlify/functions/guide-ask';
 
 dotenv.config();
@@ -46,6 +45,12 @@ app.post('/api/tts', async (req, res) => {
 
     if (!text || typeof text !== 'string' || !text.trim()) {
       return res.status(400).json({ error: 'Text prompt is required.' });
+    }
+    if (text.length > 2000) {
+      return res.status(400).json({ error: 'Send long scripts in smaller parts (the app does this automatically).' });
+    }
+    if (typeof style !== 'string' || style.length > 500) {
+      return res.status(400).json({ error: 'Style instructions are too long.' });
     }
 
     const validVoices = ['Kore', 'Puck', 'Fenrir', 'Zephyr', 'Charon'];
@@ -223,14 +228,6 @@ app.post('/api/music', async (req, res) => {
   }
 });
 
-app.post('/api/audio-to-video', async (req, res) => {
-  const result = await audioToVideoHandler({
-    httpMethod: req.method,
-    body: JSON.stringify(req.body),
-  });
-  res.status(result.statusCode).set(result.headers).send(result.body);
-});
-
 // Vite middleware mounting in development or static hosting in production
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -253,5 +250,5 @@ if (!isProduction) {
 }
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[VoiceMack] Full-stack TTS server running on http://0.0.0.0:${PORT}`);
+  console.log(`[Voice-Maker] Full-stack TTS server running on http://0.0.0.0:${PORT}`);
 });
