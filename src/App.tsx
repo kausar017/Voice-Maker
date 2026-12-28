@@ -85,6 +85,9 @@ function Dashboard({ navigate }: DashboardProps) {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewStage, setReviewStage] = useState(0);
   const seenGenerationIds = useRef(new Set<string>());
+  const syncedForUserRef = useRef<string | null>(null);
+  const [localHistoryLoaded, setLocalHistoryLoaded] = useState(false);
+  const [savingLocalId, setSavingLocalId] = useState<string | null>(null);
   const guestLimitReached = !user && guestCount >= GUEST_GENERATION_LIMIT;
   const [activeTab, setActiveTab] = useState<AppTab>(getSavedTab);
   const [audioHistory, setAudioHistory] = useState<GeneratedAudioHistoryItem[]>(
@@ -110,7 +113,10 @@ function Dashboard({ navigate }: DashboardProps) {
     let cancelled = false;
     getAudioHistory()
       .then((items) => {
-        if (!cancelled) setAudioHistory(items);
+        if (!cancelled) {
+          setAudioHistory(items);
+          setLocalHistoryLoaded(true);
+        }
       })
       .catch((error: unknown) => {
         console.error("Could not load audio history:", error);
@@ -139,6 +145,76 @@ function Dashboard({ navigate }: DashboardProps) {
     void refreshCloudHistory();
   }, [refreshCloudHistory]);
 
+  const checkReviewPrompt = useCallback(async () => {
+    if (!user) return;
+    try {
+      const state = await getReviewState(user.id);
+      setReviewStage(state.stage);
+      if (
+        shouldShowReviewPrompt(state.generationCount, state.hasReview, state.stage)
+      ) {
+        setShowReviewModal(true);
+      }
+    } catch (error) {
+      console.error("Could not check review prompt:", error);
+    }
+  }, [user]);
+
+  // Voices created on this device before sign-in (or whose cloud save
+  // failed) are uploaded to the account once, so History is never empty
+  // while the voice exists locally.
+  useEffect(() => {
+    if (!user || !localHistoryLoaded) return;
+    if (syncedForUserRef.current === user.id) return;
+    syncedForUserRef.current = user.id;
+    void (async () => {
+      try {
+        const cloud = await fetchMyGenerations(user.id);
+        const cloudClientIds = new Set(cloud.map((row) => row.client_id));
+        const missing = audioHistory
+          .filter((item) => !cloudClientIds.has(item.id))
+          .slice(0, 20);
+        if (missing.length === 0) {
+          setCloudItems(cloud);
+          await checkReviewPrompt();
+          return;
+        }
+        let saved = 0;
+        for (const item of missing) {
+          try {
+            await saveGenerationToCloud({
+              userId: user.id,
+              clientId: item.id,
+              title: item.text,
+              script: item.text,
+              voice: item.voice,
+              expression: item.expression,
+              base64: item.base64,
+              mimeType: item.mimeType,
+            });
+            saved += 1;
+          } catch (error) {
+            console.error("Could not sync local voice to cloud:", error);
+          }
+        }
+        await refreshCloudHistory();
+        if (saved > 0) {
+          showToast(
+            "success",
+            `${saved} voice${saved === 1 ? "" : "s"} from this device saved to your History. Make a voice public from History to show it on the home page.`,
+            10000,
+          );
+        }
+        await checkReviewPrompt();
+      } catch (error) {
+        console.error("Could not sync local history:", error);
+        syncedForUserRef.current = null;
+      }
+    })();
+    // audioHistory is read once local history has loaded for this user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, localHistoryLoaded]);
+
   const handleAudioGenerated = useCallback(
     (item: GeneratedAudioHistoryItem) => {
       setAudioHistory((items) => [
@@ -150,8 +226,9 @@ function Dashboard({ navigate }: DashboardProps) {
       });
       // VoiceStudio may report the same generation more than once (plain,
       // then music-mixed). Count and upload only the first report.
-      if (seenGenerationIds.current.has(item.id)) return;
-      seenGenerationIds.current.add(item.id);
+      const seenKey = `${user?.id ?? "guest"}:${item.id}`;
+      if (seenGenerationIds.current.has(seenKey)) return;
+      seenGenerationIds.current.add(seenKey);
 
       if (!user) {
         setGuestCount(incrementGuestGenerationCount());
@@ -170,29 +247,54 @@ function Dashboard({ navigate }: DashboardProps) {
             mimeType: item.mimeType,
           });
           await refreshCloudHistory();
-          const state = await getReviewState(user.id);
-          setReviewStage(state.stage);
-          if (
-            shouldShowReviewPrompt(
-              state.generationCount,
-              state.hasReview,
-              state.stage,
-            )
-          ) {
-            setShowReviewModal(true);
-          }
+          showToast(
+            "success",
+            "Saved to your History. Switch it to Public in History to show it in Most Popular User Voices on the home page.",
+            10000,
+          );
+          await checkReviewPrompt();
         } catch (error) {
           console.error("Could not save voice to cloud:", error);
+          const detail =
+            error instanceof Error && error.message
+              ? ` (${error.message})`
+              : "";
           showToast(
             "error",
-            "Your voice was created, but saving it to your cloud history failed. It is still in this device's history.",
-            10000,
+            `Your voice was created, but saving it to your cloud history failed${detail}. It is in History under "On this device" — use Save to cloud there to retry.`,
+            12000,
           );
         }
       })();
     },
-    [user, refreshCloudHistory, showToast],
+    [user, refreshCloudHistory, showToast, checkReviewPrompt],
   );
+
+  const handleSaveLocalToCloud = async (item: GeneratedAudioHistoryItem) => {
+    if (!user) return;
+    setSavingLocalId(item.id);
+    try {
+      await saveGenerationToCloud({
+        userId: user.id,
+        clientId: item.id,
+        title: item.text,
+        script: item.text,
+        voice: item.voice,
+        expression: item.expression,
+        base64: item.base64,
+        mimeType: item.mimeType,
+      });
+      await refreshCloudHistory();
+      showToast("success", "Voice saved to your cloud History.");
+      await checkReviewPrompt();
+    } catch (error) {
+      const detail =
+        error instanceof Error && error.message ? ` (${error.message})` : "";
+      showToast("error", `Could not save to cloud${detail}.`, 12000);
+    } finally {
+      setSavingLocalId(null);
+    }
+  };
 
   const handleGenerateBlocked = useCallback(() => {
     showToast(
@@ -251,7 +353,7 @@ function Dashboard({ navigate }: DashboardProps) {
   const handleReviewDismiss = () => {
     setShowReviewModal(false);
     if (!user) return;
-    // First dismissal: ask once more at 50. Second: never again.
+    // First dismissal (after 1st voice): ask once more at 20. Then never.
     const nextStage = reviewStage === 0 ? 1 : 2;
     setReviewStage(nextStage);
     void setReviewPromptStage(user.id, nextStage);
@@ -505,13 +607,32 @@ function Dashboard({ navigate }: DashboardProps) {
             </div>
             <div hidden={activeTab !== "history"}>
               {user && isSupabaseConfigured ? (
-                <CloudAudioHistory
-                  items={cloudItems}
-                  loading={cloudLoading}
-                  onTogglePublic={handleTogglePublic}
-                  onDelete={handleDeleteCloud}
-                  busyId={cloudBusyId}
-                />
+                <>
+                  <CloudAudioHistory
+                    items={cloudItems}
+                    loading={cloudLoading}
+                    onTogglePublic={handleTogglePublic}
+                    onDelete={handleDeleteCloud}
+                    busyId={cloudBusyId}
+                  />
+                  {audioHistory.filter(
+                    (item) =>
+                      !cloudItems.some((row) => row.client_id === item.id),
+                  ).length > 0 && (
+                    <AudioHistory
+                      title="On this device"
+                      subtitle="These voices are only on this device. Save them to your account so they stay in your History everywhere."
+                      items={audioHistory.filter(
+                        (item) =>
+                          !cloudItems.some((row) => row.client_id === item.id),
+                      )}
+                      onClear={handleClearHistory}
+                      onDelete={handleDeleteAudio}
+                      onSaveToCloud={handleSaveLocalToCloud}
+                      savingId={savingLocalId}
+                    />
+                  )}
+                </>
               ) : (
                 <AudioHistory
                   items={audioHistory}

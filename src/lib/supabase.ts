@@ -79,9 +79,10 @@ export function incrementGuestGenerationCount(): number {
 }
 
 /**
- * Review prompt policy: ask once at 20 generations; if dismissed, ask once
- * more at 50; never after a review is submitted or after the second ask.
- * stage 0 = never asked, 1 = asked at 20 and dismissed, 2 = done asking.
+ * Review prompt policy (Kausar's rule): ask after the FIRST voice creation;
+ * if dismissed, ask again after 20 creations; if dismissed again, never.
+ * Once a review is submitted, never ask again.
+ * stage 0 = never asked, 1 = asked at 1 and dismissed, 2 = done asking.
  */
 export function shouldShowReviewPrompt(
   generationCount: number,
@@ -89,8 +90,8 @@ export function shouldShowReviewPrompt(
   stage: number,
 ): boolean {
   if (hasReview || stage >= 2) return false;
-  if (stage === 0) return generationCount >= 20;
-  return generationCount >= 50;
+  if (stage === 0) return generationCount >= 1;
+  return generationCount >= 20;
 }
 
 export function initialsOf(name: string): string {
@@ -178,6 +179,12 @@ export async function saveGenerationToCloud(input: {
   mimeType: string;
 }): Promise<void> {
   if (!supabase) return;
+  // generations.user_id references profiles(id): make sure the profile row
+  // exists even if the signup trigger was missed (e.g. Google sign-in).
+  const { error: profileError } = await supabase
+    .from("profiles")
+    .upsert({ id: input.userId }, { onConflict: "id", ignoreDuplicates: true });
+  if (profileError) throw profileError;
   const binary = atob(input.base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);

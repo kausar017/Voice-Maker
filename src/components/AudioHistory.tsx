@@ -1,5 +1,5 @@
 import React from "react";
-import { AudioLines, Clock3, Trash2 } from "lucide-react";
+import { AudioLines, CloudUpload, Clock3, Loader2, Trash2 } from "lucide-react";
 import { AudioPlayer } from "./AudioPlayer";
 import type { GeneratedAudioHistoryItem } from "../utils/audioHistory";
 
@@ -7,12 +7,20 @@ interface AudioHistoryProps {
   items: GeneratedAudioHistoryItem[];
   onClear: () => void;
   onDelete: (id: string) => void;
+  title?: string;
+  subtitle?: string;
+  onSaveToCloud?: (item: GeneratedAudioHistoryItem) => void;
+  savingId?: string | null;
 }
 
 export const AudioHistory: React.FC<AudioHistoryProps> = ({
   items,
   onClear,
   onDelete,
+  title = "History",
+  subtitle,
+  onSaveToCloud,
+  savingId,
 }) => (
   <div className="w-full max-w-5xl mx-auto space-y-5 text-white pb-24">
     <header className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-3">
@@ -22,8 +30,9 @@ export const AudioHistory: React.FC<AudioHistoryProps> = ({
           <span>Generated voices</span>
         </div>
         <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-50 sm:text-2xl">
-          History
+          {title}
         </h1>
+        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {items.length > 0 && (
         <button
@@ -77,6 +86,21 @@ export const AudioHistory: React.FC<AudioHistoryProps> = ({
               voiceName={item.voice}
               autoPlay={false}
             />
+            {onSaveToCloud && (
+              <button
+                type="button"
+                onClick={() => onSaveToCloud(item)}
+                disabled={savingId === item.id}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 disabled:opacity-50"
+              >
+                {savingId === item.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CloudUpload className="h-3.5 w-3.5" />
+                )}
+                Save to cloud
+              </button>
+            )}
           </article>
         ))}
       </div>
@@ -84,7 +108,7 @@ export const AudioHistory: React.FC<AudioHistoryProps> = ({
   </div>
 );
 
-import { Globe, Heart, Loader2, Lock, Play } from "lucide-react";
+import { Globe, Heart, Lock, Play } from "lucide-react";
 import type { Generation } from "../lib/supabase";
 
 interface CloudAudioHistoryProps {
