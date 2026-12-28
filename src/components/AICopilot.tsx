@@ -353,9 +353,9 @@ export const AICopilot: React.FC = () => {
 
   return (
     <section className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col text-white">
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#09090B]/95 py-3">
+      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-app/95 py-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1A1A1F] text-zinc-300">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-hover text-zinc-300">
             <Bot className="h-4 w-4" />
           </div>
           <div>
@@ -389,7 +389,7 @@ export const AICopilot: React.FC = () => {
                   key={suggestion}
                   type="button"
                   onClick={() => void handleSend(undefined, suggestion)}
-                  className="min-h-16 rounded-xl border border-[#232329] bg-[#101013] p-3 text-left text-xs text-zinc-200 transition-colors hover:border-[#7C72E8] hover:bg-[#16161A]"
+                  className="min-h-16 rounded-xl border border-line bg-surface p-3 text-left text-xs text-zinc-200 transition-colors hover:border-accent hover:bg-surface-raised"
                 >
                   {suggestion}
                 </button>
@@ -403,12 +403,12 @@ export const AICopilot: React.FC = () => {
               className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {message.role === "assistant" && (
-                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1A1A1F] text-zinc-300">
+                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-zinc-300">
                   <Bot className="h-4 w-4" />
                 </div>
               )}
               <div
-                className={`min-w-0 max-w-[88%] space-y-3 ${message.role === "user" ? "rounded-2xl bg-[#1A1A1F] px-4 py-3" : "py-1"}`}
+                className={`min-w-0 max-w-[88%] space-y-3 ${message.role === "user" ? "rounded-2xl bg-surface-hover px-4 py-3" : "py-1"}`}
               >
                 {message.imageDataUrl && (
                   <img
@@ -437,7 +437,7 @@ export const AICopilot: React.FC = () => {
                     <a
                       href={message.generatedImageDataUrl}
                       download="voice-maker-image.png"
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#2A2A31] px-3 text-xs font-medium text-zinc-200 hover:bg-[#16161A]"
+                      className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line-strong px-3 text-xs font-medium text-zinc-200 hover:bg-surface-raised"
                     >
                       <Download className="h-3.5 w-3.5" /> Download image
                     </a>
@@ -453,7 +453,7 @@ export const AICopilot: React.FC = () => {
                         disabled={Boolean(speakingMessageId)}
                         title="Listen to response"
                         aria-label="Listen to response"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-zinc-400 transition-colors hover:bg-[#16161A] hover:text-white disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-zinc-400 transition-colors hover:bg-surface-raised hover:text-white disabled:opacity-50"
                       >
                         {speakingMessageId === message.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -499,7 +499,7 @@ export const AICopilot: React.FC = () => {
 
       <form
         onSubmit={handleSend}
-        className="shrink-0 rounded-2xl border border-[#2A2A31] bg-[#101013] p-2 shadow-md shadow-black/30 focus-within:border-[#7C72E8]"
+        className="shrink-0 rounded-2xl border border-line-strong bg-surface p-2 shadow-md shadow-black/30 focus-within:border-accent"
       >
         {(attachedImage || attachedAudio) && (
           <div className="mb-2 flex flex-wrap gap-2">
@@ -515,14 +515,14 @@ export const AICopilot: React.FC = () => {
                   onClick={() => setAttachedImage(null)}
                   title="Remove image"
                   aria-label="Remove image"
-                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2A2A31] text-white"
+                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-line-strong text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
             {attachedAudio && (
-              <div className="relative flex min-h-12 max-w-xs items-center gap-2 rounded-lg bg-[#16161A] px-3 pr-9 text-xs text-zinc-200">
+              <div className="relative flex min-h-12 max-w-xs items-center gap-2 rounded-lg bg-surface-raised px-3 pr-9 text-xs text-zinc-200">
                 <AudioLines className="h-4 w-4 shrink-0" />
                 <span className="truncate">{attachedAudio.name}</span>
                 <button
@@ -581,7 +581,7 @@ export const AICopilot: React.FC = () => {
               onClick={() => imageInputRef.current?.click()}
               title="Attach an image or audio file"
               aria-label="Attach an image or audio file"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-[#1A1A1F] hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-surface-hover hover:text-white"
             >
               <Paperclip className="h-4 w-4" />
             </button>
@@ -593,7 +593,7 @@ export const AICopilot: React.FC = () => {
               aria-label={
                 isRecording ? "Stop recording" : "Record a voice message"
               }
-              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${isRecording ? "bg-red-500/20 text-red-200" : "text-zinc-400 hover:bg-[#1A1A1F] hover:text-white"}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${isRecording ? "bg-red-500/20 text-red-200" : "text-zinc-400 hover:bg-surface-hover hover:text-white"}`}
             >
               {isTranscribing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

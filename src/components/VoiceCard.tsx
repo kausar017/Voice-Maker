@@ -63,7 +63,7 @@ export const VoiceCard: React.FC<{
   };
 
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-zinc-800 bg-[#101013] p-4">
+    <article className="flex min-w-0 flex-col rounded-2xl border border-zinc-800 bg-surface p-4">
       <div className="flex items-center gap-2.5">
         <Avatar name={creator} url={item.profiles?.avatar_url} />
         <span className="min-w-0">

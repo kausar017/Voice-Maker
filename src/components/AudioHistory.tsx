@@ -158,7 +158,7 @@ export const CloudAudioHistory: React.FC<CloudAudioHistoryProps> = ({
         {items.map((item) => (
           <article
             key={item.id}
-            className="space-y-2.5 rounded-2xl border border-zinc-800 bg-[#101013] p-4"
+            className="space-y-2.5 rounded-2xl border border-zinc-800 bg-surface p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
               <span className="min-w-0 truncate">
@@ -197,7 +197,7 @@ export const CloudAudioHistory: React.FC<CloudAudioHistoryProps> = ({
                 aria-pressed={item.is_public}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
                   item.is_public
-                    ? "border-[#7C72E8]/70 text-[#C6BFF8] hover:border-[#7C72E8]"
+                    ? "border-accent/70 text-accent-chip hover:border-accent"
                     : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
                 }`}
               >

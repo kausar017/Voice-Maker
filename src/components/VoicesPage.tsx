@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, AudioLines, Search } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { ThemeToggle } from "../lib/theme";
 import {
   fetchPublicVoicesPage,
   type Generation,
@@ -113,7 +114,7 @@ export const VoicesPage: React.FC<VoicesPageProps> = ({ navigate }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-50 antialiased">
+    <div className="min-h-screen bg-app text-zinc-50 antialiased">
       <header className="border-b border-zinc-800/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <a href="/" onClick={go("/")} className="flex items-center gap-2.5">
@@ -125,6 +126,7 @@ export const VoicesPage: React.FC<VoicesPageProps> = ({ navigate }) => {
             </span>
           </a>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <>
                 <span className="hidden max-w-36 truncate text-sm text-zinc-400 sm:block">
@@ -184,11 +186,11 @@ export const VoicesPage: React.FC<VoicesPageProps> = ({ navigate }) => {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search by title, creator or voice…"
               aria-label="Search public voices"
-              className="w-full rounded-xl border border-zinc-800 bg-[#101013] py-2.5 pl-10 pr-4 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-zinc-500"
+              className="w-full rounded-xl border border-zinc-800 bg-surface py-2.5 pl-10 pr-4 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-zinc-500"
             />
           </label>
           <div
-            className="flex rounded-xl border border-zinc-800 bg-[#101013] p-1"
+            className="flex rounded-xl border border-zinc-800 bg-surface p-1"
             role="group"
             aria-label="Sort voices"
           >
@@ -226,7 +228,7 @@ export const VoicesPage: React.FC<VoicesPageProps> = ({ navigate }) => {
             {Array.from({ length: 10 }).map((_, index) => (
               <div
                 key={index}
-                className="h-44 animate-pulse rounded-2xl border border-zinc-800 bg-[#101013]"
+                className="h-44 animate-pulse rounded-2xl border border-zinc-800 bg-surface"
                 aria-hidden="true"
               />
             ))}

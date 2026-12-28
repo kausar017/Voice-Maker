@@ -208,7 +208,7 @@ const ClipRecorder: React.FC<ClipRecorderProps> = ({
   };
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#232329] bg-[#0C0C0E] p-4">
+    <div className="space-y-3 rounded-2xl border border-line bg-panel p-4">
       <h3 className="text-sm font-semibold text-white">{title}</h3>
       <div className="text-xs leading-relaxed text-zinc-300">{guidance}</div>
 
@@ -217,7 +217,7 @@ const ClipRecorder: React.FC<ClipRecorderProps> = ({
           <button
             type="button"
             onClick={stopRecording}
-            className="flex min-h-10 items-center gap-2 rounded-xl bg-rose-500 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-rose-400"
+            className="flex min-h-10 items-center gap-2 rounded-xl bg-rose-500 px-3.5 text-xs font-semibold text-fixed-white transition-colors hover:bg-rose-400"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             Stop · {elapsed.toFixed(1)}s
@@ -227,7 +227,7 @@ const ClipRecorder: React.FC<ClipRecorderProps> = ({
             type="button"
             onClick={startRecording}
             disabled={isProcessing}
-            className="flex min-h-10 items-center gap-2 rounded-xl bg-[#7C72E8] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-10 items-center gap-2 rounded-xl bg-accent px-3.5 text-xs font-semibold text-fixed-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Mic className="h-3.5 w-3.5" />
             {clip ? "Re-record" : "Record"}
@@ -410,10 +410,10 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
 
       <section
         aria-labelledby="my-voice-heading"
-        className="space-y-4 rounded-2xl border border-[#232329] bg-[#101013] p-4 shadow-md sm:p-5"
+        className="space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-md sm:p-5"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7C72E8]/20 text-[#A79DF5]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-accent-text">
             <AudioLines className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1 basis-48">
@@ -476,7 +476,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 id="consent-language"
                 value={consentLanguage}
                 onChange={(event) => setConsentLanguage(event.target.value)}
-                className="rounded-lg border border-[#2A2A31] bg-[#0C0C0E] px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-[#7C72E8]"
+                className="rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-xs font-semibold text-white outline-none focus:border-accent"
               >
                 {CONSENT_PHRASES.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -495,7 +495,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                     <strong className="text-zinc-200">word for word</strong>,
                     with the same microphone in the same room as Step 1:
                   </p>
-                  <blockquote className="mt-2 rounded-xl border border-zinc-700 bg-[#1A1A20] px-3.5 py-3 text-sm font-semibold leading-relaxed text-white">
+                  <blockquote className="mt-2 rounded-xl border border-zinc-700 bg-surface-hover px-3.5 py-3 text-sm font-semibold leading-relaxed text-white">
                     “{consentPhrase.phrase}”
                   </blockquote>
                 </>
@@ -517,14 +517,14 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 setVoiceName(event.target.value.slice(0, 80))
               }
               placeholder="My Voice"
-              className="w-full rounded-xl border border-[#2A2A31] bg-[#0C0C0E] px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#7C72E8]"
+              className="w-full rounded-xl border border-line-strong bg-panel px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent"
             />
           </label>
           <button
             type="button"
             onClick={handleCreate}
             disabled={!canCreate}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#7C72E8] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-fixed-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isCreating ? (
               <>
@@ -544,7 +544,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
             type="checkbox"
             checked={ownVoiceConfirmed}
             onChange={(event) => setOwnVoiceConfirmed(event.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[#7C72E8]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
           />
           <span>
             This is my own voice, and I consent to creating a synthetic voice
@@ -583,7 +583,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 .getElementById("my-voice-studio")
                 ?.scrollIntoView({ behavior: "smooth" });
             }}
-            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#09090B] transition-colors hover:bg-zinc-200"
+            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-app transition-colors hover:bg-zinc-200"
           >
             Create audio with this voice <ArrowRight className="h-4 w-4" />
           </button>
@@ -592,7 +592,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
 
       <section
         aria-labelledby="saved-voices-heading"
-        className="space-y-3 rounded-2xl border border-[#232329] bg-[#101013] p-4 shadow-md sm:p-5"
+        className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-md sm:p-5"
       >
         <h2
           id="saved-voices-heading"
@@ -614,8 +614,8 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                   key={voice.id}
                   className={`flex w-full flex-wrap items-center gap-3 rounded-2xl border p-3 transition-all ${
                     isSelected
-                      ? "border-[#7C72E8] bg-[#1A1A20] "
-                      : "border-[#232329] bg-[#0C0C0E]"
+                      ? "border-accent bg-surface-hover "
+                      : "border-line bg-panel"
                   }`}
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-400">
@@ -644,7 +644,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                     className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-colors ${
                       isSelected
                         ? "bg-white text-zinc-950 hover:bg-zinc-200"
-                        : "bg-[#7C72E8] text-white hover:bg-[#6B61D6]"
+                        : "bg-accent text-fixed-white hover:bg-accent-hover"
                     }`}
                   >
                     {isSelected ? (
@@ -725,7 +725,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 <span>Your Voice</span>
               </div>
               {voices.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-zinc-700 bg-[#101013] p-4 text-sm leading-relaxed text-zinc-300">
+                <p className="rounded-2xl border border-dashed border-zinc-700 bg-surface p-4 text-sm leading-relaxed text-zinc-300">
                   No cloned voice yet. Create your voice above first — voice
                   cloning needs a paid Gemini API plan. You can still write your
                   script and prepare everything here.
@@ -740,10 +740,10 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onSelectVoice(voice.id)}
-                        className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C72E8] ${
+                        className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           isSelected
-                            ? "border-[#7C72E8] bg-[#1A1A20] "
-                            : "border-[#232329] bg-[#101013] hover:bg-[#16161A]"
+                            ? "border-accent bg-surface-hover "
+                            : "border-line bg-surface hover:bg-surface-raised"
                         }`}
                       >
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-400">
@@ -762,8 +762,8 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                         </span>
                         <span className="shrink-0 text-zinc-400">
                           {isSelected ? (
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#7C72E8]">
-                              <span className="h-2.5 w-2.5 rounded-full bg-[#8B7FF0]" />
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-accent">
+                              <span className="h-2.5 w-2.5 rounded-full bg-accent-soft" />
                             </span>
                           ) : (
                             <span className="block h-5 w-5 rounded-full border-2 border-zinc-700" />

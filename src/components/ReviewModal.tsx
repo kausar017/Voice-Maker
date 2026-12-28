@@ -38,7 +38,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
       aria-modal="true"
       aria-labelledby="review-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#101013] p-6 text-zinc-50 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-surface p-6 text-zinc-50 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="review-modal-title" className="text-lg font-semibold tracking-tight">
@@ -87,7 +87,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
               onChange={(event) => setBody(event.target.value.slice(0, 1000))}
               rows={4}
               placeholder="What do you use Voice-Maker for? What works well?"
-              className="w-full resize-y rounded-xl border border-zinc-700 bg-[#0C0C0E] px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#7C72E8]"
+              className="w-full resize-y rounded-xl border border-zinc-700 bg-panel px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent"
             />
           </label>
           {error && (
@@ -107,7 +107,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#7C72E8] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6B61D6] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-fixed-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               Publish review

@@ -40,10 +40,10 @@ export const ToastStack: React.FC<{
         aria-live={toast.kind === "error" ? "assertive" : "polite"}
         className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-sm backdrop-blur-md ${
           toast.kind === "success"
-            ? "border-emerald-500/30 bg-[#101013] text-zinc-100"
+            ? "border-emerald-500/30 bg-surface text-zinc-100"
             : toast.kind === "error"
               ? "border-amber-400/50 bg-amber-950/90 text-amber-100"
-              : "border-zinc-700 bg-[#16161A]/95 text-zinc-200"
+              : "border-zinc-700 bg-surface-raised/95 text-zinc-200"
         }`}
       >
         {toast.kind === "success" ? (

@@ -16,6 +16,7 @@ import { VoicesPage } from "./components/VoicesPage";
 import { AuthPage } from "./components/AuthPage";
 import { ReviewModal } from "./components/ReviewModal";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { ThemeToggle } from "./lib/theme";
 import {
   GUEST_GENERATION_LIMIT,
   deleteGeneration,
@@ -443,7 +444,7 @@ function Dashboard({ navigate }: DashboardProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-50 antialiased selection:bg-[#7C72E8] selection:text-white">
+    <div className="min-h-screen bg-app text-zinc-50 antialiased selection:bg-accent selection:text-fixed-white">
       <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-zinc-800/80 px-4 py-6 sm:flex">
@@ -459,6 +460,7 @@ function Dashboard({ navigate }: DashboardProps) {
                 Text to Speech Studio
               </span>
             </span>
+            <ThemeToggle className="ml-auto" />
           </div>
 
           <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
@@ -468,14 +470,14 @@ function Dashboard({ navigate }: DashboardProps) {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 aria-current={activeTab === id ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C72E8] ${
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   activeTab === id
                     ? "bg-zinc-800/80 font-medium text-white"
                     : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${activeTab === id ? "text-[#A79DF5]" : ""}`}
+                  className={`h-4 w-4 ${activeTab === id ? "text-accent-text" : ""}`}
                 />
                 {label}
               </button>
@@ -523,7 +525,7 @@ function Dashboard({ navigate }: DashboardProps) {
                 </button>
               </div>
             ) : (
-              <div className="mb-3 rounded-xl border border-zinc-800 bg-[#101013] p-3">
+              <div className="mb-3 rounded-xl border border-zinc-800 bg-surface p-3">
                 <p className="text-xs leading-relaxed text-zinc-400">
                   {guestLimitReached
                     ? "Guest limit reached. Sign in for unlimited voices."
@@ -561,10 +563,11 @@ function Dashboard({ navigate }: DashboardProps) {
             <span className="text-[15px] font-semibold tracking-tight">
               Voice-Maker
             </span>
+            <ThemeToggle className="ml-auto" />
             <button
               type="button"
               onClick={() => navigate(user ? "/" : "/signup")}
-              className="ml-auto rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-100"
+              className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-100"
             >
               {user ? "Home" : "Sign in"}
             </button>
@@ -574,7 +577,7 @@ function Dashboard({ navigate }: DashboardProps) {
             className={`w-full flex-1 ${activeTab === "guide" ? "flex h-[calc(100dvh-9.5rem)] min-h-0 flex-col sm:h-[calc(100dvh-3rem)] sm:pt-6" : "py-2 sm:py-8"}`}
           >
             {!user && activeTab !== "privacy" && (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-[#101013] px-4 py-3">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-surface px-4 py-3">
                 <p className="text-sm text-zinc-300">
                   {guestLimitReached
                     ? "You have used your 3 free guest voices."
@@ -687,7 +690,7 @@ function Dashboard({ navigate }: DashboardProps) {
       {/* Mobile bottom navigation */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-[#09090B]/95 backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800 bg-app/95 backdrop-blur-md sm:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-around px-3 py-2">
           {NAV_ITEMS.map(({ id, mobileLabel, icon: Icon }) => (
@@ -703,7 +706,7 @@ function Dashboard({ navigate }: DashboardProps) {
               }`}
             >
               <Icon
-                className={`h-5 w-5 ${activeTab === id ? "text-[#A79DF5]" : ""}`}
+                className={`h-5 w-5 ${activeTab === id ? "text-accent-text" : ""}`}
               />
               <span className="whitespace-nowrap text-[11px]">
                 {mobileLabel}
@@ -746,7 +749,7 @@ function Router() {
     return <Dashboard navigate={navigate} />;
   if (path === "/privacy") {
     return (
-      <div className="min-h-screen bg-[#09090B] px-4 py-10 text-zinc-50 sm:px-8">
+      <div className="min-h-screen bg-app px-4 py-10 text-zinc-50 sm:px-8">
         <PrivacyPolicy onBack={() => navigate("/")} />
       </div>
     );

@@ -56,7 +56,7 @@ const policySections = [
 ];
 
 export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => (
-  <article className="w-full max-w-3xl mx-auto pb-28 text-[#FAFAFA]">
+  <article className="w-full max-w-3xl mx-auto pb-28 text-zinc-50">
     <button
       type="button"
       onClick={onBack}

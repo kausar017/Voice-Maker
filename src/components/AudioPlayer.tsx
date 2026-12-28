@@ -135,7 +135,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="bg-[#101013]/95 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-[#232329] shadow-sm text-white transition-all">
+    <div className="bg-surface/95 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-line shadow-sm text-white transition-all">
       <div className="flex items-center gap-3">
         {/* Circular Play / Pause Button matching Mockup */}
         <button
@@ -179,7 +179,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                 value={currentTime}
                 onChange={handleSeek}
                 disabled={!hasAudio}
-                className="w-full h-1.5 bg-[#1F1F24] rounded-lg appearance-none cursor-pointer accent-[#8B7FF0] focus:outline-none"
+                className="w-full h-1.5 bg-surface-hover rounded-lg appearance-none cursor-pointer accent-accent-soft focus:outline-none"
               />
             </div>
 
@@ -226,7 +226,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                 onClick={() => handleRateChange(rate)}
                 className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition-colors ${
                   playbackRate === rate
-                    ? "bg-[#7C72E8] text-white font-semibold"
+                    ? "bg-accent text-fixed-white font-semibold"
                     : "text-zinc-400 hover:bg-zinc-800"
                 }`}
               >

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AudioLines, Loader2 } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { ThemeToggle } from "../lib/theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 interface AuthPageProps {
@@ -79,10 +80,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode, navigate }) => {
   };
 
   const inputClass =
-    "w-full rounded-xl border border-zinc-700 bg-[#0C0C0E] px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#7C72E8]";
+    "w-full rounded-xl border border-zinc-700 bg-panel px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#09090B] text-zinc-50 antialiased">
+    <div className="flex min-h-screen flex-col bg-app text-zinc-50 antialiased">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
         <a
           href="/"
@@ -99,20 +100,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode, navigate }) => {
             Voice-Maker
           </span>
         </a>
-        <a
-          href="/app"
-          onClick={(event) => {
-            event.preventDefault();
-            navigate("/app");
-          }}
-          className="text-sm text-zinc-400 transition-colors hover:text-zinc-100"
-        >
-          Continue as guest
-        </a>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <a
+            href="/app"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate("/app");
+            }}
+            className="text-sm text-zinc-400 transition-colors hover:text-zinc-100"
+          >
+            Continue as guest
+          </a>
+        </div>
       </header>
 
       <main className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center">
-        <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#101013] p-6 sm:p-8">
+        <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-surface p-6 sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight">
             {isSignup ? "Create your free account" : "Welcome back"}
           </h1>
@@ -149,7 +153,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode, navigate }) => {
                 className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-xl border border-zinc-700 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span
-                  className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-zinc-900"
+                  className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-zinc-950"
                   aria-hidden="true"
                 >
                   G
@@ -223,7 +227,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode, navigate }) => {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7C72E8] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6B61D6] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-fixed-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isSignup ? "Create free account" : "Sign in"}

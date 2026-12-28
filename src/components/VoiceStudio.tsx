@@ -447,7 +447,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
       <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start">
         <div className="space-y-5 min-w-0">
           {/* Textarea Input Card matching mockup */}
-          <div className="relative bg-[#101013] rounded-2xl border border-[#232329] p-4 shadow-sm focus-within:border-[#7C72E8] transition-all">
+          <div className="relative bg-surface rounded-2xl border border-line p-4 shadow-sm focus-within:border-accent transition-all">
             <textarea
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
@@ -479,10 +479,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           </div>
 
           {/* Special Expressions & Backchanneling Card matching mockup */}
-          <div className="bg-[#101013] rounded-2xl border border-[#232329] p-4 space-y-2.5 shadow-md">
+          <div className="bg-surface rounded-2xl border border-line p-4 space-y-2.5 shadow-md">
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-white">
-                <Sparkles className="w-3.5 h-3.5 text-[#8B7FF0]" />
+                <Sparkles className="w-3.5 h-3.5 text-accent-soft" />
                 <span>Special Expressions & Backchanneling</span>
               </div>
               <button
@@ -507,7 +507,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   key={token}
                   type="button"
                   onClick={() => insertBackchannel(token)}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#16161A] hover:bg-[#1F1F24] border border-[#2A2A31] text-xs text-zinc-300 transition-all active:scale-95 shadow-xs"
+                  className="px-2.5 py-1.5 rounded-xl bg-surface-raised hover:bg-surface-hover border border-line-strong text-xs text-zinc-300 transition-all active:scale-95 shadow-xs"
                 >
                   {label}
                 </button>
@@ -516,7 +516,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           </div>
 
           <section
-            className="space-y-3 rounded-2xl border border-[#232329] bg-[#101013] p-4 shadow-md"
+            className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-md"
             aria-labelledby={`${idPrefix}-background-music-heading`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -540,7 +540,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             </div>
 
             <div
-              className="grid grid-cols-2 rounded-xl border border-[#2A2A31] bg-[#0C0C0E] p-1"
+              className="grid grid-cols-2 rounded-xl border border-line-strong bg-panel p-1"
               role="group"
               aria-label="Background music source"
             >
@@ -548,7 +548,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 type="button"
                 onClick={() => setMusicMode("ai")}
                 aria-pressed={musicMode === "ai"}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "ai" ? "bg-[#2A2A31] text-white" : "text-zinc-400 hover:text-white"}`}
+                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "ai" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
               >
                 <Sparkles className="h-3.5 w-3.5" /> AI music
               </button>
@@ -556,7 +556,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 type="button"
                 onClick={() => setMusicMode("upload")}
                 aria-pressed={musicMode === "upload"}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "upload" ? "bg-[#2A2A31] text-white" : "text-zinc-400 hover:text-white"}`}
+                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "upload" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
               >
                 <Upload className="h-3.5 w-3.5" /> Upload audio
               </button>
@@ -579,7 +579,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   maxLength={500}
                   rows={2}
                   placeholder="e.g. Gentle piano and soft strings, calm mood"
-                  className="w-full resize-y rounded-xl border border-[#2A2A31] bg-[#0C0C0E] px-3 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#7C72E8]"
+                  className="w-full resize-y rounded-xl border border-line-strong bg-panel px-3 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[11px] text-zinc-400">
@@ -589,7 +589,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     type="button"
                     onClick={handleGenerateMusic}
                     disabled={isGeneratingMusic || !musicPrompt.trim()}
-                    className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-white px-3 text-xs font-semibold text-[#09090B] transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-white px-3 text-xs font-semibold text-app transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isGeneratingMusic ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -601,7 +601,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </div>
               </div>
             ) : (
-              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-[#0C0C0E] px-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-[#16161A]">
+              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-panel px-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-surface-raised">
                 <Upload className="h-4 w-4 text-zinc-400" />
                 {backgroundTrack
                   ? "Choose a different audio file"
@@ -616,7 +616,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             )}
 
             {backgroundTrack && (
-              <div className="space-y-2 rounded-xl border border-[#2A2A31] bg-[#0C0C0E] p-3">
+              <div className="space-y-2 rounded-xl border border-line-strong bg-panel p-3">
                 <div
                   className="truncate text-xs font-medium text-white"
                   title={backgroundTrack.name}
@@ -649,7 +649,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 value={musicVolume}
                 onChange={(event) => setMusicVolume(Number(event.target.value))}
                 disabled={!backgroundTrack}
-                className="h-2 w-full cursor-pointer accent-[#7C72E8] disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-2 w-full cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40"
               />
             </label>
 
@@ -671,7 +671,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           {/* Voice Expression dropdown: every emotion in one place */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-white px-1">
-              <Drama className="h-4 w-4 text-[#A79DF5]" />
+              <Drama className="h-4 w-4 text-accent-text" />
               <label htmlFor={`${idPrefix}-voice-expression`}>
                 Voice Expression
               </label>
@@ -685,7 +685,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 id={`${idPrefix}-voice-expression`}
                 value={selectedStyle}
                 onChange={(event) => setSelectedStyle(event.target.value)}
-                className="w-full appearance-none rounded-2xl border border-zinc-700 bg-[#101013] px-4 py-3.5 pr-11 text-sm font-semibold text-white outline-none transition-colors focus:border-[#A79DF5] [&>optgroup]:bg-[#1A1A20] [&>optgroup>option]:bg-[#101013]"
+                className="w-full appearance-none rounded-2xl border border-zinc-700 bg-surface px-4 py-3.5 pr-11 text-sm font-semibold text-white outline-none transition-colors focus:border-accent-text [&>optgroup]:bg-surface-hover [&>optgroup>option]:bg-surface"
               >
                 {EXPRESSION_GROUPS.map((group) => (
                   <optgroup key={group.id} label={group.label}>
@@ -699,7 +699,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   </optgroup>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A79DF5]" />
+              <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-text" />
             </div>
 
             <p className="px-1 text-xs leading-relaxed text-zinc-300">
@@ -711,7 +711,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 Emotion intensity
               </span>
               <div
-                className="grid grid-cols-3 rounded-2xl border border-[#2A2A31] bg-[#0C0C0E] p-1"
+                className="grid grid-cols-3 rounded-2xl border border-line-strong bg-panel p-1"
                 role="group"
                 aria-label="Expression intensity"
               >
@@ -723,7 +723,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     aria-pressed={intensity === option.id}
                     className={`flex min-h-10 items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
                       intensity === option.id
-                        ? "bg-[#7C72E8] hover:bg-[#6B61D6] text-white shadow-sm"
+                        ? "bg-accent hover:bg-accent-hover text-fixed-white shadow-sm"
                         : "text-zinc-400 hover:text-white"
                     }`}
                   >
@@ -777,7 +777,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           {showBrowserFallback && (
             <button
               onClick={() => handleBrowserFallbackSpeak()}
-              className="px-2.5 py-1 bg-rose-900/60 hover:bg-rose-800 text-white font-medium rounded-lg text-xs shrink-0"
+              className="px-2.5 py-1 bg-rose-900/60 hover:bg-rose-800 text-fixed-white font-medium rounded-lg text-xs shrink-0"
             >
               Browser Voice
             </button>
@@ -793,7 +793,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           !inputText.trim() ||
           (quotaCountdown !== null && quotaCountdown > 0)
         }
-        className="w-full py-4 rounded-2xl bg-[#7C72E8] hover:from-[#6558D3] hover:to-[#6558D3] text-white font-semibold text-base transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5"
+        className="w-full py-4 rounded-2xl bg-accent hover:bg-accent-hover text-fixed-white font-semibold text-base transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5"
       >
         {isGenerating ? (
           <>
@@ -845,7 +845,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           type="button"
           onClick={handleDownloadScript}
           disabled={!inputText.trim()}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#2A2A31] bg-[#101013] px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-[#7C72E8] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong bg-surface px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
         >
           <FileText className="h-4 w-4 text-zinc-400" /> Script (.txt)
         </button>
@@ -853,7 +853,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           type="button"
           onClick={handleDownloadSubtitles}
           disabled={!inputText.trim()}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#2A2A31] bg-[#101013] px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-[#7C72E8] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong bg-surface px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Captions className="h-4 w-4 text-zinc-400" /> Subtitles (.srt,
           estimated timing)

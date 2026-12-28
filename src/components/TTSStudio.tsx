@@ -56,7 +56,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         <button
           type="button"
           onClick={() => setShowInfoModal(true)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-[#101013] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-surface text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
           title="Voice model settings & details"
           aria-label="Voice model settings and details"
         >
@@ -79,7 +79,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             {/* Choose a Voice Section matching mockup */}
             <div className="space-y-2.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-white px-1">
-                <div className="flex items-center gap-0.5 text-[#8B7FF0]">
+                <div className="flex items-center gap-0.5 text-accent-soft">
                   <span className="w-0.5 h-2 bg-current rounded-full" />
                   <span className="w-0.5 h-3.5 bg-current rounded-full" />
                   <span className="w-0.5 h-2 bg-current rounded-full" />
@@ -97,10 +97,10 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => onSelectVoice(voice.id)}
-                      className={`w-full p-3 rounded-2xl cursor-pointer text-left transition-all flex items-center justify-between border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C72E8] ${
+                      className={`w-full p-3 rounded-2xl cursor-pointer text-left transition-all flex items-center justify-between border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         isSelected
-                          ? "bg-[#1A1A20] border-[#7C72E8] "
-                          : "bg-[#101013] border-[#232329] hover:bg-[#16161A]"
+                          ? "bg-surface-hover border-accent "
+                          : "bg-surface border-line hover:bg-surface-raised"
                       }`}
                     >
                       {/* Left: Avatar Letter Badge + Photo Avatar + Name & Subtitle */}
@@ -132,15 +132,15 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
 
                       {/* Right: Tag Badge + Custom Radio Button matching mockup */}
                       <div className="flex items-center gap-3">
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#232329] text-[#C4BDF7] border border-zinc-700">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-line text-accent-chip border border-zinc-700">
                           {voice.tag}
                         </span>
 
                         {/* Radio Indicator */}
                         <div className="text-zinc-400">
                           {isSelected ? (
-                            <div className="w-5 h-5 rounded-full border-2 border-[#8B7FF0] flex items-center justify-center">
-                              <div className="w-2.5 h-2.5 rounded-full bg-[#8B7FF0]" />
+                            <div className="w-5 h-5 rounded-full border-2 border-accent-soft flex items-center justify-center">
+                              <div className="w-2.5 h-2.5 rounded-full bg-accent-soft" />
                             </div>
                           ) : (
                             <div className="w-5 h-5 rounded-full border-2 border-zinc-800" />
@@ -158,15 +158,15 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                       key={voice.id}
                       className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 transition-all ${
                         isSelected
-                          ? "border-[#7C72E8] bg-[#1A1A20] "
-                          : "border-[#232329] bg-[#101013] hover:bg-[#16161A]"
+                          ? "border-accent bg-surface-hover "
+                          : "border-line bg-surface hover:bg-surface-raised"
                       }`}
                     >
                       <button
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onSelectVoice(voice.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C72E8] rounded-xl"
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl"
                       >
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-400">
                           <UserRound className="h-5 w-5" />
@@ -184,8 +184,8 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
                         </span>
                         <span className="shrink-0 text-zinc-400">
                           {isSelected ? (
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#7C72E8]">
-                              <span className="h-2.5 w-2.5 rounded-full bg-[#8B7FF0]" />
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-accent">
+                              <span className="h-2.5 w-2.5 rounded-full bg-accent-soft" />
                             </span>
                           ) : (
                             <span className="block h-5 w-5 rounded-full border-2 border-zinc-700" />
@@ -225,7 +225,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
       {/* Information Modal */}
       {showInfoModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#101013] border border-zinc-800 rounded-2xl p-6 max-w-sm w-full space-y-4 text-white shadow-sm">
+          <div className="bg-surface border border-zinc-800 rounded-2xl p-6 max-w-sm w-full space-y-4 text-white shadow-sm">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
               <h3 className="font-semibold text-base flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-zinc-400" />
@@ -242,7 +242,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               Powered by Kausar Mia, Voice-Maker turns your text into expressive
               speech with a choice of natural-sounding voices.
             </p>
-            <div className="text-xs text-zinc-400 space-y-1.5 bg-[#16161A] p-3 rounded-xl border border-zinc-800">
+            <div className="text-xs text-zinc-400 space-y-1.5 bg-surface-raised p-3 rounded-xl border border-zinc-800">
               <div>
                 • <strong>Kore:</strong> Calm, warm and soothing female persona
               </div>
@@ -266,7 +266,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             </div>
             <button
               onClick={() => setShowInfoModal(false)}
-              className="w-full py-2.5 bg-[#7C72E8] hover:bg-[#6B61D6] rounded-xl text-white font-semibold text-xs"
+              className="w-full py-2.5 bg-accent hover:bg-accent-hover rounded-xl text-fixed-white font-semibold text-xs"
             >
               Got it
             </button>

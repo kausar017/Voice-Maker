@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { ThemeToggle } from "../lib/theme";
 import {
   fetchPopularGenerations,
   fetchReviews,
@@ -108,7 +109,7 @@ const ReviewCard: React.FC<{ review: Review; className?: string }> = ({
   const name = review.profiles?.display_name || "Voice-Maker user";
   return (
     <figure
-      className={`flex flex-col rounded-2xl border border-zinc-800 bg-[#101013] p-5 ${className}`}
+      className={`flex flex-col rounded-2xl border border-zinc-800 bg-surface p-5 ${className}`}
     >
       <div className="flex gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
         {Array.from({ length: 5 }).map((_, index) => (
@@ -178,7 +179,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-50 antialiased">
+    <div className="min-h-screen bg-app text-zinc-50 antialiased">
       <header className="border-b border-zinc-800/80">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <a href="/" onClick={go("/")} className="flex items-center gap-2.5">
@@ -196,6 +197,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
             <a href="#faq" className="hover:text-zinc-100">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <>
                 <span className="hidden max-w-36 truncate text-sm text-zinc-400 sm:block">
@@ -243,7 +245,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pt-20">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#A79DF5]">
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent-text">
                 Text to speech studio
               </p>
               <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
@@ -259,7 +261,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                 <a
                   href="/app"
                   onClick={go("/app")}
-                  className="rounded-xl bg-[#7C72E8] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6B61D6]"
+                  className="rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-fixed-white transition-colors hover:bg-accent-hover"
                 >
                   Create your first voice — free
                 </a>
@@ -291,7 +293,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
 
             {/* Studio preview card */}
             <div
-              className="rounded-2xl border border-zinc-800 bg-[#101013] p-5"
+              className="rounded-2xl border border-zinc-800 bg-surface p-5"
               aria-label="Voice-Maker studio preview"
             >
               <div className="flex items-center justify-between">
@@ -300,7 +302,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                   Mystery / Suspense
                 </span>
               </div>
-              <p className="mt-4 rounded-xl border border-zinc-800 bg-[#0C0C0E] p-4 text-sm leading-relaxed text-zinc-200">
+              <p className="mt-4 rounded-xl border border-zinc-800 bg-panel p-4 text-sm leading-relaxed text-zinc-200">
                 At midnight, footsteps echoed from the old house in the
                 village. But nobody had lived in that house for twenty years!
               </p>
@@ -310,7 +312,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                     <span
                       key={index}
                       style={{ height }}
-                      className={`w-full rounded-sm ${index < 9 ? "bg-[#7C72E8]" : "bg-zinc-700"}`}
+                      className={`w-full rounded-sm ${index < 9 ? "bg-accent" : "bg-zinc-700"}`}
                     />
                   ),
                 )}
@@ -344,9 +346,9 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               {FEATURES.map(({ icon: Icon, title, body }) => (
                 <article
                   key={title}
-                  className="rounded-2xl border border-zinc-800 bg-[#101013] p-5"
+                  className="rounded-2xl border border-zinc-800 bg-surface p-5"
                 >
-                  <Icon className="h-5 w-5 text-[#A79DF5]" />
+                  <Icon className="h-5 w-5 text-accent-text" />
                   <h3 className="mt-3 text-[15px] font-semibold">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
                     {body}
@@ -371,7 +373,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               ].map(([title, body]) => (
                 <li
                   key={title}
-                  className="rounded-2xl border border-zinc-800 bg-[#101013] p-5"
+                  className="rounded-2xl border border-zinc-800 bg-surface p-5"
                 >
                   <h3 className="text-[15px] font-semibold">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{body}</p>
@@ -508,7 +510,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               Simple, honest pricing
             </h2>
             <div className="mt-9 grid gap-4 md:grid-cols-2">
-              <article className="rounded-2xl border border-zinc-800 bg-[#101013] p-6">
+              <article className="rounded-2xl border border-zinc-800 bg-surface p-6">
                 <h3 className="text-[15px] font-semibold">Guest</h3>
                 <p className="mt-2 text-3xl font-semibold">
                   Free
@@ -529,7 +531,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                   Try as guest
                 </a>
               </article>
-              <article className="rounded-2xl border border-[#7C72E8]/60 bg-[#101013] p-6">
+              <article className="rounded-2xl border border-accent/60 bg-surface p-6">
                 <h3 className="text-[15px] font-semibold">Free account</h3>
                 <p className="mt-2 text-3xl font-semibold">
                   Free
@@ -546,7 +548,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                 <a
                   href="/signup"
                   onClick={go("/signup")}
-                  className="mt-6 inline-block rounded-xl bg-[#7C72E8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#6B61D6]"
+                  className="mt-6 inline-block rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-fixed-white transition-colors hover:bg-accent-hover"
                 >
                   Create free account
                 </a>
@@ -591,7 +593,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
             <a
               href="/app"
               onClick={go("/app")}
-              className="mt-7 inline-block rounded-xl bg-[#7C72E8] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6B61D6]"
+              className="mt-7 inline-block rounded-xl bg-accent px-7 py-3 text-sm font-semibold text-fixed-white transition-colors hover:bg-accent-hover"
             >
               Open the studio
             </a>
