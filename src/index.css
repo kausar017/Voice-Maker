@@ -39,6 +39,34 @@
   }
 }
 
+/* Reviews marquee: seamless infinite scroll (list is duplicated in markup,
+   so translating -50% loops perfectly). Pauses on hover/focus/touch. */
+@keyframes reviews-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.reviews-marquee-track {
+  animation: reviews-marquee var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+.reviews-marquee:hover .reviews-marquee-track,
+.reviews-marquee:focus-within .reviews-marquee-track,
+.reviews-marquee[data-paused="true"] .reviews-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reviews-marquee {
+    overflow-x: auto;
+  }
+  .reviews-marquee-track {
+    animation: none;
+  }
+}
+
 /* Subtle neutral scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

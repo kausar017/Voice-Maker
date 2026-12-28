@@ -114,19 +114,41 @@ async function attachSignedUrls(rows: Generation[]): Promise<Generation[]> {
   return rows.map((row) => ({ ...row, audioUrl: byPath.get(row.audio_path) ?? undefined }));
 }
 
+/**
+ * Keep only each creator's single best voice (input must already be ranked
+ * best-first), so the home showcase represents many users, never one user
+ * filling every slot. Pure function — unit-tested.
+ */
+export function dedupeBestPerUser<T extends { user_id: string }>(
+  rows: T[],
+  limit: number,
+): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const row of rows) {
+    if (seen.has(row.user_id)) continue;
+    seen.add(row.user_id);
+    result.push(row);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
 export async function fetchPopularGenerations(
   currentUserId?: string,
 ): Promise<Generation[]> {
   if (!supabase) return [];
+  // Fetch a deep ranked pool, then keep max ONE voice per creator, top 15.
   const { data, error } = await supabase
     .from("generations")
     .select("*, profiles!generations_user_id_fkey(display_name, avatar_url)")
     .eq("is_public", true)
     .order("play_count", { ascending: false })
     .order("like_count", { ascending: false })
-    .limit(5);
+    .order("created_at", { ascending: false })
+    .limit(60);
   if (error) throw error;
-  let rows = (data ?? []) as Generation[];
+  let rows = dedupeBestPerUser((data ?? []) as Generation[], 15);
   rows = await attachSignedUrls(rows);
   if (currentUserId && rows.length > 0) {
     const { data: likes } = await supabase

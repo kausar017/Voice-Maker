@@ -101,11 +101,45 @@ const FAQS = [
   },
 ];
 
+const ReviewCard: React.FC<{ review: Review; className?: string }> = ({
+  review,
+  className = "",
+}) => {
+  const name = review.profiles?.display_name || "Voice-Maker user";
+  return (
+    <figure
+      className={`flex flex-col rounded-2xl border border-zinc-800 bg-[#101013] p-5 ${className}`}
+    >
+      <div className="flex gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
+        {Array.from({ length: 5 }).map((_, index) => (
+          <Star
+            key={index}
+            className={`h-4 w-4 ${index < review.rating ? "fill-amber-400 text-amber-400" : "text-zinc-700"}`}
+          />
+        ))}
+      </div>
+      <blockquote className="mt-3 flex-1 text-sm leading-relaxed text-zinc-200">
+        {review.body}
+      </blockquote>
+      <figcaption className="mt-4 flex items-center gap-2.5">
+        <Avatar name={name} url={review.profiles?.avatar_url} size="h-8 w-8 text-[11px]" />
+        <span>
+          <span className="block text-sm font-medium">{name}</span>
+          <span className="block text-[11px] text-zinc-500">
+            {new Date(review.created_at).toLocaleDateString()}
+          </span>
+        </span>
+      </figcaption>
+    </figure>
+  );
+};
+
 export const Landing: React.FC<LandingProps> = ({ navigate }) => {
   const { user, displayName, signOut } = useAuth();
   const [popular, setPopular] = useState<Generation[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reviewsPaused, setReviewsPaused] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -113,7 +147,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
     const load = async (attempt: number): Promise<void> => {
       const [popularResult, reviewsResult] = await Promise.allSettled([
         fetchPopularGenerations(user?.id),
-        fetchReviews(6),
+        fetchReviews(20),
       ]);
       if (cancelled) return;
       if (popularResult.status === "fulfilled") setPopular(popularResult.value);
@@ -366,8 +400,9 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               Most Popular User Voices
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Voices from our creators, ranked by plays and likes. Create
-              one while signed in and it appears here automatically.
+              The top 15 voices from all our creators — one best voice per
+              creator, ranked by plays and likes. Create one while signed
+              in and it can appear here automatically.
             </p>
             {popular.length > 0 ? (
               <>
@@ -385,7 +420,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                     View all voices
                   </a>
                   <p className="mt-2 text-xs text-zinc-500">
-                    Only the top 5 live here — browse and search the full
+                    Only the top 15 live here — browse and search the full
                     library on its own page.
                   </p>
                 </div>
@@ -423,46 +458,33 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               Real reviews from signed-in creators, shown automatically after
               they share their experience.
             </p>
-            {reviews.length > 0 ? (
+            {reviews.length > 5 ? (
+              <div
+                className="reviews-marquee mt-9 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]"
+                data-paused={reviewsPaused}
+                onTouchStart={() => setReviewsPaused(true)}
+                onTouchEnd={() => setReviewsPaused(false)}
+                aria-label="User reviews, scrolling"
+              >
+                <div
+                  className="reviews-marquee-track flex w-max gap-4 pr-4"
+                  style={{ "--marquee-duration": `${Math.max(24, reviews.length * 5)}s` } as React.CSSProperties}
+                >
+                  {reviews.map((review) => (
+                    <ReviewCard key={review.id} review={review} className="w-[85vw] max-w-[320px] shrink-0 sm:w-[320px]" />
+                  ))}
+                  {reviews.map((review) => (
+                    <div key={`dup-${review.id}`} aria-hidden="true" className="contents">
+                      <ReviewCard review={review} className="w-[85vw] max-w-[320px] shrink-0 sm:w-[320px]" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : reviews.length > 0 ? (
               <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {reviews.map((review) => {
-                  const name =
-                    review.profiles?.display_name || "Voice-Maker user";
-                  return (
-                    <figure
-                      key={review.id}
-                      className="rounded-2xl border border-zinc-800 bg-[#101013] p-5"
-                    >
-                      <div
-                        className="flex gap-0.5"
-                        aria-label={`${review.rating} out of 5 stars`}
-                      >
-                        {Array.from({ length: 5 }).map((_, index) => (
-                          <Star
-                            key={index}
-                            className={`h-4 w-4 ${index < review.rating ? "fill-amber-400 text-amber-400" : "text-zinc-700"}`}
-                          />
-                        ))}
-                      </div>
-                      <blockquote className="mt-3 text-sm leading-relaxed text-zinc-200">
-                        {review.body}
-                      </blockquote>
-                      <figcaption className="mt-4 flex items-center gap-2.5">
-                        <Avatar
-                          name={name}
-                          url={review.profiles?.avatar_url}
-                          size="h-8 w-8 text-[11px]"
-                        />
-                        <span>
-                          <span className="block text-sm font-medium">{name}</span>
-                          <span className="block text-[11px] text-zinc-500">
-                            {new Date(review.created_at).toLocaleDateString()}
-                          </span>
-                        </span>
-                      </figcaption>
-                    </figure>
-                  );
-                })}
+                {reviews.map((review) => (
+                  <ReviewCard key={review.id} review={review} />
+                ))}
               </div>
             ) : (
               <div className="mt-9 rounded-2xl border border-dashed border-zinc-700 p-8 text-center">
