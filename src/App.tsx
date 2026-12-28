@@ -169,7 +169,24 @@ function Dashboard({ navigate }: DashboardProps) {
     syncedForUserRef.current = user.id;
     void (async () => {
       try {
-        const cloud = await fetchMyGenerations(user.id);
+        let cloud = await fetchMyGenerations(user.id);
+        // One-time migration: voices created before the public-by-default
+        // change were private; make the owner's existing voices public once
+        // so they appear on the home page. The per-user flag ensures a voice
+        // later made Private in History is never flipped back on sign-in.
+        const migrationKey = `voicemaker-public-migration-${user.id}`;
+        if (!window.localStorage.getItem(migrationKey)) {
+          const privateRows = cloud.filter((row) => !row.is_public);
+          for (const row of privateRows) {
+            try {
+              await setGenerationPublic(row.id, true);
+            } catch (error) {
+              console.error("Could not make voice public:", error);
+            }
+          }
+          window.localStorage.setItem(migrationKey, "1");
+          if (privateRows.length > 0) cloud = await fetchMyGenerations(user.id);
+        }
         const cloudClientIds = new Set(cloud.map((row) => row.client_id));
         const missing = audioHistory
           .filter((item) => !cloudClientIds.has(item.id))
@@ -201,7 +218,7 @@ function Dashboard({ navigate }: DashboardProps) {
         if (saved > 0) {
           showToast(
             "success",
-            `${saved} voice${saved === 1 ? "" : "s"} from this device saved to your History. Make a voice public from History to show it on the home page.`,
+            `${saved} voice${saved === 1 ? "" : "s"} from this device saved to your History and shown on the home page.`,
             10000,
           );
         }
