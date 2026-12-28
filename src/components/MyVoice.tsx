@@ -17,6 +17,8 @@ import { convertAudioToWav24k, validateClipDuration } from '../utils/wavConvert'
 import { postJson } from '../utils/api';
 import type { MyVoiceProfile } from '../utils/myVoices';
 import type { ToastItem } from './Toast';
+import { VoiceStudio } from './VoiceStudio';
+import type { GeneratedAudioHistoryItem } from '../utils/audioHistory';
 
 const CONSENT_PHRASES = [
   {
@@ -229,7 +231,8 @@ interface MyVoiceProps {
   voices: MyVoiceProfile[];
   selectedVoiceId: string;
   onCreated: (voice: MyVoiceProfile) => void;
-  onUseVoice: (voice: MyVoiceProfile) => void;
+  onSelectVoice: (voiceId: string) => void;
+  onAudioGenerated?: (item: GeneratedAudioHistoryItem) => void;
   onDeleteVoice: (voice: MyVoiceProfile) => void;
   deletingVoiceId: string | null;
   showToast: (kind: ToastItem['kind'], message: string, durationMs?: number) => void;
@@ -239,7 +242,8 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
   voices,
   selectedVoiceId,
   onCreated,
-  onUseVoice,
+  onSelectVoice,
+  onAudioGenerated,
   onDeleteVoice,
   deletingVoiceId,
   showToast,
@@ -257,6 +261,9 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
     CONSENT_PHRASES.find((item) => item.id === consentLanguage) || CONSENT_PHRASES[0];
   const canCreate =
     Boolean(referenceClip && consentClip && ownVoiceConfirmed && voiceName.trim()) && !isCreating;
+  // The studio below only ever generates with a cloned voice: the selected
+  // one when it is a cloned voice, otherwise the first saved voice.
+  const studioVoice = voices.find((voice) => voice.id === selectedVoiceId) || voices[0] || null;
 
   const handleCreate = async () => {
     if (!referenceClip || !consentClip) return;
@@ -295,7 +302,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
       const created = { id: data.id, name: data.name || voiceName.trim(), createdAt: Date.now() };
       onCreated(created);
       setLastCreated(created);
-      showToast('success', 'Your voice is ready. Use it in TTS Studio to hear it.');
+      showToast('success', 'Your voice is ready. Write a script below and press Generate to hear it.');
     } catch (err: any) {
       showToast('error', err?.message || 'Voice creation failed. Please try again.');
       setCreateError(err?.message || 'Voice creation failed. Please try again.');
@@ -305,13 +312,14 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 pb-6">
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-24 sm:pb-10">
       <header className="space-y-1.5 pt-1">
         <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
           My <span className="text-[#A855F7]">Voice</span>
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-purple-200/80">
-          Clone your own voice once, then use it for any script and expression in TTS Studio.
+          Clone your own voice once, then create audio with it right here — same script,
+          expression and music options as TTS Studio.
         </p>
       </header>
 
@@ -328,7 +336,7 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
             Clone Your Own Voice
           </h2>
           <p className="text-xs text-purple-200/70">
-            Record two short clips and generate speech in your own voice, with any expression in TTS Studio.
+            Record two short clips, then generate speech in your own voice in the studio below.
           </p>
         </div>
         <span className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-950/50 px-2.5 py-1 text-[11px] font-bold text-amber-200">
@@ -456,16 +464,19 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
         <p className="flex items-start gap-2 text-sm font-medium text-emerald-100">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
           <span>
-            <strong>“{lastCreated.name}” is ready.</strong> It is selected in TTS Studio — write a
-            script there and press Generate to hear your voice.
+            <strong>“{lastCreated.name}” is ready.</strong> It is selected in the studio below —
+            write a script there and press Generate to hear your voice.
           </span>
         </p>
         <button
           type="button"
-          onClick={() => onUseVoice(lastCreated)}
+          onClick={() => {
+            onSelectVoice(lastCreated.id);
+            document.getElementById('my-voice-studio')?.scrollIntoView({ behavior: 'smooth' });
+          }}
           className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-bold text-[#07120E] transition-colors hover:bg-emerald-300"
         >
-          Use this voice in TTS Studio <ArrowRight className="h-4 w-4" />
+          Create audio with this voice <ArrowRight className="h-4 w-4" />
         </button>
       </section>
     )}
@@ -479,8 +490,8 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
       </h2>
       {voices.length === 0 ? (
         <p className="text-sm leading-relaxed text-purple-200/70">
-          No cloned voices yet. Create one above and it will appear here and in TTS Studio under
-          Choose a Voice.
+          No cloned voices yet. Create one above and it will appear here, in the studio below,
+          and in TTS Studio under Choose a Voice.
         </p>
       ) : (
         <div className="space-y-2">
@@ -509,7 +520,10 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onUseVoice(voice)}
+                  onClick={() => {
+                    onSelectVoice(voice.id);
+                    document.getElementById('my-voice-studio')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
                   className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-colors ${
                     isSelected
                       ? 'bg-emerald-400 text-[#07120E] hover:bg-emerald-300'
@@ -518,11 +532,11 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
                 >
                   {isSelected ? (
                     <>
-                      <Check className="h-3.5 w-3.5" /> Selected — open TTS Studio
+                      <Check className="h-3.5 w-3.5" /> Selected — create audio below
                     </>
                   ) : (
                     <>
-                      Use in TTS Studio <ArrowRight className="h-3.5 w-3.5" />
+                      Use this voice <ArrowRight className="h-3.5 w-3.5" />
                     </>
                   )}
                 </button>
@@ -545,6 +559,90 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
           })}
         </div>
       )}
+    </section>
+
+    <section id="my-voice-studio" aria-labelledby="my-voice-studio-heading" className="scroll-mt-4 space-y-4">
+      <div className="space-y-1.5 pt-2">
+        <h2 id="my-voice-studio-heading" className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          Create Audio With <span className="text-emerald-300">Your Voice</span>
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-purple-200/80">
+          Write your script, pick an expression and background music — the audio is generated
+          only with your cloned voice.
+        </p>
+      </div>
+
+      <VoiceStudio
+        idPrefix="my-voice"
+        initialText="Hello! This is my own voice. Today I will tell you a short story with a surprising ending."
+        selectedVoice={studioVoice?.id ?? ''}
+        myVoices={voices}
+        onAudioGenerated={onAudioGenerated}
+        showToast={showToast}
+        canGenerate={Boolean(studioVoice)}
+        onGenerateBlocked={() =>
+          showToast(
+            'error',
+            'Create your voice above first — voice cloning needs a paid Gemini API plan.',
+            10000,
+          )
+        }
+        showBrowserFallback={false}
+        generateLabel="Generate With My Voice"
+        voicePicker={(
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1 text-sm font-bold text-white">
+              <UserRound className="h-4 w-4 text-emerald-300" />
+              <span>Your Voice</span>
+            </div>
+            {voices.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-purple-500/50 bg-[#120B27] p-4 text-sm leading-relaxed text-purple-200/75">
+                No cloned voice yet. Create your voice above first — voice cloning needs a paid
+                Gemini API plan. You can still write your script and prepare everything here.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {voices.map((voice) => {
+                  const isSelected = studioVoice?.id === voice.id;
+                  return (
+                    <button
+                      key={voice.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectVoice(voice.id)}
+                      className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+                        isSelected
+                          ? 'border-emerald-400/70 bg-[#10251C] shadow-[0_0_18px_rgba(52,211,153,0.25)]'
+                          : 'border-[#2B1A52] bg-[#120B27] hover:bg-[#160E30]'
+                      }`}
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                        <UserRound className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-white">{voice.name}</span>
+                        <span className="block text-xs text-emerald-200/70">Your cloned voice</span>
+                      </span>
+                      <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
+                        My Voice
+                      </span>
+                      <span className="shrink-0 text-emerald-300">
+                        {isSelected ? (
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-emerald-300">
+                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+                          </span>
+                        ) : (
+                          <span className="block h-5 w-5 rounded-full border-2 border-emerald-800/70" />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      />
     </section>
     </div>
   );

@@ -96,10 +96,6 @@ export default function App() {
     setSelectedVoice(voice.id);
   }, []);
 
-  const handleUseMyVoice = useCallback((voice: MyVoiceProfile) => {
-    setSelectedVoice(voice.id);
-    setActiveTab('home');
-  }, []);
 
   const handleDeleteMyVoice = useCallback(async (voice: MyVoiceProfile) => {
     if (!window.confirm(`Delete "${voice.name}"? This permanently removes the cloned voice from your Google project.`)) {
@@ -174,7 +170,8 @@ export default function App() {
               voices={myVoices}
               selectedVoiceId={selectedVoice}
               onCreated={handleMyVoiceCreated}
-              onUseVoice={handleUseMyVoice}
+              onSelectVoice={setSelectedVoice}
+              onAudioGenerated={handleAudioGenerated}
               onDeleteVoice={handleDeleteMyVoice}
               deletingVoiceId={deletingVoiceId}
               showToast={showToast}
