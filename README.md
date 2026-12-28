@@ -76,3 +76,13 @@ Generated audio history is stored in the browser. Text, prompts, and audio submi
 ## Copyright
 
 Copyright (c) 2026 Kausar Mia. All rights reserved. See [COPYRIGHT.md](COPYRIGHT.md).
+
+
+## Accounts and community features
+
+The home page (`/`) is a landing page with Most Popular User Voices and
+user reviews. The studio lives at `/app`; guests can create 3 voices,
+while signed-in users get unlimited generations and cloud history.
+Accounts run on Supabase — see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)
+and run [supabase/schema.sql](supabase/schema.sql) once in the Supabase
+SQL editor.

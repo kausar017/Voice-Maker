@@ -5,6 +5,7 @@ export interface GeneratedAudioHistoryItem {
   base64: string;
   mimeType: string;
   createdAt: number;
+  expression?: string;
 }
 
 const DATABASE_NAME = 'voicemack-audio-history';

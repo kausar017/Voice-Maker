@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Clock, Bot, Mic, AudioLines } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Clock, Bot, Mic, AudioLines, Home, LogIn, LogOut } from "lucide-react";
 import { TTSStudio } from "./components/TTSStudio";
 import { MyVoice } from "./components/MyVoice";
 import { ToastStack, useToasts } from "./components/Toast";
@@ -10,7 +10,27 @@ import {
 } from "./utils/myVoices";
 import { AICopilot } from "./components/AICopilot";
 import { PrivacyPolicy } from "./components/PrivacyPolicy";
-import { AudioHistory } from "./components/AudioHistory";
+import { AudioHistory, CloudAudioHistory } from "./components/AudioHistory";
+import { Landing } from "./components/Landing";
+import { AuthPage } from "./components/AuthPage";
+import { ReviewModal } from "./components/ReviewModal";
+import { AuthProvider, useAuth } from "./lib/auth";
+import {
+  GUEST_GENERATION_LIMIT,
+  deleteGeneration,
+  fetchMyGenerations,
+  getGuestGenerationCount,
+  getReviewState,
+  incrementGuestGenerationCount,
+  initialsOf,
+  isSupabaseConfigured,
+  saveGenerationToCloud,
+  setGenerationPublic,
+  setReviewPromptStage,
+  shouldShowReviewPrompt,
+  submitReview,
+  type Generation,
+} from "./lib/supabase";
 import {
   clearAudioHistory,
   deleteAudioHistoryItem,
@@ -52,7 +72,20 @@ const NAV_ITEMS: {
   { id: "guide", label: "Ask AI", mobileLabel: "Ask AI", icon: Bot },
 ];
 
-export default function App() {
+interface DashboardProps {
+  navigate: (path: string) => void;
+}
+
+function Dashboard({ navigate }: DashboardProps) {
+  const { user, displayName, profile, signOut } = useAuth();
+  const [guestCount, setGuestCount] = useState(getGuestGenerationCount);
+  const [cloudItems, setCloudItems] = useState<Generation[]>([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudBusyId, setCloudBusyId] = useState<string | null>(null);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewStage, setReviewStage] = useState(0);
+  const seenGenerationIds = useRef(new Set<string>());
+  const guestLimitReached = !user && guestCount >= GUEST_GENERATION_LIMIT;
   const [activeTab, setActiveTab] = useState<AppTab>(getSavedTab);
   const [audioHistory, setAudioHistory] = useState<GeneratedAudioHistoryItem[]>(
     [],
@@ -87,6 +120,25 @@ export default function App() {
     };
   }, []);
 
+  const refreshCloudHistory = useCallback(async () => {
+    if (!user) {
+      setCloudItems([]);
+      return;
+    }
+    setCloudLoading(true);
+    try {
+      setCloudItems(await fetchMyGenerations(user.id));
+    } catch (error) {
+      console.error("Could not load cloud history:", error);
+    } finally {
+      setCloudLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refreshCloudHistory();
+  }, [refreshCloudHistory]);
+
   const handleAudioGenerated = useCallback(
     (item: GeneratedAudioHistoryItem) => {
       setAudioHistory((items) => [
@@ -96,9 +148,114 @@ export default function App() {
       void saveAudioHistoryItem(item).catch((error: unknown) => {
         console.error("Could not save audio history:", error);
       });
+      // VoiceStudio may report the same generation more than once (plain,
+      // then music-mixed). Count and upload only the first report.
+      if (seenGenerationIds.current.has(item.id)) return;
+      seenGenerationIds.current.add(item.id);
+
+      if (!user) {
+        setGuestCount(incrementGuestGenerationCount());
+        return;
+      }
+      void (async () => {
+        try {
+          await saveGenerationToCloud({
+            userId: user.id,
+            clientId: item.id,
+            title: item.text,
+            script: item.text,
+            voice: item.voice,
+            expression: item.expression,
+            base64: item.base64,
+            mimeType: item.mimeType,
+          });
+          await refreshCloudHistory();
+          const state = await getReviewState(user.id);
+          setReviewStage(state.stage);
+          if (
+            shouldShowReviewPrompt(
+              state.generationCount,
+              state.hasReview,
+              state.stage,
+            )
+          ) {
+            setShowReviewModal(true);
+          }
+        } catch (error) {
+          console.error("Could not save voice to cloud:", error);
+          showToast(
+            "error",
+            "Your voice was created, but saving it to your cloud history failed. It is still in this device's history.",
+            10000,
+          );
+        }
+      })();
     },
-    [],
+    [user, refreshCloudHistory, showToast],
   );
+
+  const handleGenerateBlocked = useCallback(() => {
+    showToast(
+      "error",
+      `You have used your ${GUEST_GENERATION_LIMIT} free guest voices. Create a free account for unlimited generations.`,
+      10000,
+    );
+    navigate("/signup");
+  }, [navigate, showToast]);
+
+  const handleTogglePublic = async (item: Generation) => {
+    setCloudBusyId(item.id);
+    try {
+      await setGenerationPublic(item.id, !item.is_public);
+      setCloudItems((items) =>
+        items.map((entry) =>
+          entry.id === item.id
+            ? { ...entry, is_public: !entry.is_public }
+            : entry,
+        ),
+      );
+      showToast(
+        "success",
+        item.is_public
+          ? "Voice is now private."
+          : "Voice is now public and can appear in Most Popular User Voices.",
+      );
+    } catch {
+      showToast("error", "Could not update this voice. Please try again.");
+    } finally {
+      setCloudBusyId(null);
+    }
+  };
+
+  const handleDeleteCloud = async (item: Generation) => {
+    if (!window.confirm("Delete this voice from your cloud history?")) return;
+    setCloudBusyId(item.id);
+    try {
+      await deleteGeneration(item);
+      setCloudItems((items) => items.filter((entry) => entry.id !== item.id));
+      showToast("success", "Voice deleted.");
+    } catch {
+      showToast("error", "Could not delete this voice. Please try again.");
+    } finally {
+      setCloudBusyId(null);
+    }
+  };
+
+  const handleReviewSubmit = async (rating: number, body: string) => {
+    if (!user) return;
+    await submitReview(user.id, rating, body);
+    setShowReviewModal(false);
+    showToast("success", "Thank you! Your review is now on the home page.");
+  };
+
+  const handleReviewDismiss = () => {
+    setShowReviewModal(false);
+    if (!user) return;
+    // First dismissal: ask once more at 50. Second: never again.
+    const nextStage = reviewStage === 0 ? 1 : 2;
+    setReviewStage(nextStage);
+    void setReviewPromptStage(user.id, nextStage);
+  };
 
   const handleClearHistory = () => {
     setAudioHistory([]);
@@ -205,7 +362,62 @@ export default function App() {
             ))}
           </nav>
 
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-100"
+          >
+            <Home className="h-4 w-4" /> Home page
+          </button>
+
           <div className="mt-auto border-t border-zinc-800/80 px-2 pt-4">
+            {user ? (
+              <div className="mb-3">
+                <div className="flex items-center gap-2.5">
+                  {profile?.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt=""
+                      className="h-8 w-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-800 text-[11px] font-semibold text-zinc-200">
+                      {initialsOf(displayName || "User")}
+                    </span>
+                  )}
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-zinc-100">
+                      {displayName}
+                    </span>
+                    <span className="block truncate text-[11px] text-zinc-500">
+                      {user.email}
+                    </span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="mt-2.5 flex items-center gap-2 text-xs text-zinc-400 transition-colors hover:text-zinc-100"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="mb-3 rounded-xl border border-zinc-800 bg-[#101013] p-3">
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  {guestLimitReached
+                    ? "Guest limit reached. Sign in for unlimited voices."
+                    : `${Math.max(0, GUEST_GENERATION_LIMIT - guestCount)} of ${GUEST_GENERATION_LIMIT} free guest voices left.`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/signup")}
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+                >
+                  <LogIn className="h-3.5 w-3.5" /> Sign in — unlimited free
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab("privacy")}
@@ -229,11 +441,38 @@ export default function App() {
             <span className="text-[15px] font-semibold tracking-tight">
               Voice-Maker
             </span>
+            <button
+              type="button"
+              onClick={() => navigate(user ? "/" : "/signup")}
+              className="ml-auto rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-100"
+            >
+              {user ? "Home" : "Sign in"}
+            </button>
           </header>
 
           <main
             className={`w-full flex-1 ${activeTab === "guide" ? "flex h-[calc(100dvh-9.5rem)] min-h-0 flex-col sm:h-[calc(100dvh-3rem)] sm:pt-6" : "py-2 sm:py-8"}`}
           >
+            {!user && activeTab !== "privacy" && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-[#101013] px-4 py-3">
+                <p className="text-sm text-zinc-300">
+                  {guestLimitReached
+                    ? "You have used your 3 free guest voices."
+                    : `Guest mode: ${Math.max(0, GUEST_GENERATION_LIMIT - guestCount)} of ${GUEST_GENERATION_LIMIT} free voices left.`}{" "}
+                  <span className="text-zinc-500">
+                    A free account gives unlimited generations and cloud
+                    history.
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/signup")}
+                  className="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+                >
+                  Create free account
+                </button>
+              </div>
+            )}
             <div hidden={activeTab !== "home"}>
               <TTSStudio
                 initialText="At midnight, footsteps echoed from the old house in the village. But nobody had lived in that house for twenty years!"
@@ -246,6 +485,8 @@ export default function App() {
                 onDeleteMyVoice={handleDeleteMyVoice}
                 deletingVoiceId={deletingVoiceId}
                 showToast={showToast}
+                canGenerate={!guestLimitReached}
+                onGenerateBlocked={handleGenerateBlocked}
               />
             </div>
             <div hidden={activeTab !== "my-voice"}>
@@ -258,14 +499,26 @@ export default function App() {
                 onDeleteVoice={handleDeleteMyVoice}
                 deletingVoiceId={deletingVoiceId}
                 showToast={showToast}
+                canGenerate={!guestLimitReached}
+                onGenerateBlocked={handleGenerateBlocked}
               />
             </div>
             <div hidden={activeTab !== "history"}>
-              <AudioHistory
-                items={audioHistory}
-                onClear={handleClearHistory}
-                onDelete={handleDeleteAudio}
-              />
+              {user && isSupabaseConfigured ? (
+                <CloudAudioHistory
+                  items={cloudItems}
+                  loading={cloudLoading}
+                  onTogglePublic={handleTogglePublic}
+                  onDelete={handleDeleteCloud}
+                  busyId={cloudBusyId}
+                />
+              ) : (
+                <AudioHistory
+                  items={audioHistory}
+                  onClear={handleClearHistory}
+                  onDelete={handleDeleteAudio}
+                />
+              )}
             </div>
             <div className="h-full min-h-0" hidden={activeTab !== "guide"}>
               <AICopilot />
@@ -320,7 +573,51 @@ export default function App() {
           ))}
         </div>
       </nav>
+      {showReviewModal && (
+        <ReviewModal
+          onSubmit={handleReviewSubmit}
+          onDismiss={handleReviewDismiss}
+        />
+      )}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+
+function Router() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  const navigate = useCallback((nextPath: string) => {
+    window.history.pushState(null, "", nextPath);
+    setPath(nextPath);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  if (path === "/login") return <AuthPage mode="login" navigate={navigate} />;
+  if (path === "/signup")
+    return <AuthPage mode="signup" navigate={navigate} />;
+  if (path === "/app" || path.startsWith("/app/"))
+    return <Dashboard navigate={navigate} />;
+  if (path === "/privacy") {
+    return (
+      <div className="min-h-screen bg-[#09090B] px-4 py-10 text-zinc-50 sm:px-8">
+        <PrivacyPolicy onBack={() => navigate("/")} />
+      </div>
+    );
+  }
+  return <Landing navigate={navigate} />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Router />
+    </AuthProvider>
   );
 }

@@ -34,3 +34,9 @@
   to = "/.netlify/functions/voices"
   status = 200
   force = true
+
+# SPA fallback for /, /app, /login, /signup, /privacy (after /api/* rules)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

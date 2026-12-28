@@ -1,0 +1,295 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const url = import.meta.env?.VITE_SUPABASE_URL as string | undefined;
+const anonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const isSupabaseConfigured = Boolean(url && anonKey);
+
+export const supabase: SupabaseClient | null = isSupabaseConfigured
+  ? createClient(url!, anonKey!)
+  : null;
+
+export interface Profile {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+  review_prompt_stage: number;
+  created_at: string;
+}
+
+export interface Generation {
+  id: string;
+  user_id: string;
+  client_id: string;
+  title: string;
+  script_excerpt: string;
+  voice: string;
+  expression: string | null;
+  audio_path: string;
+  is_public: boolean;
+  play_count: number;
+  like_count: number;
+  created_at: string;
+  profiles?: { display_name: string; avatar_url: string | null } | null;
+  audioUrl?: string;
+  likedByMe?: boolean;
+}
+
+export interface Review {
+  id: string;
+  user_id: string;
+  rating: number;
+  body: string;
+  created_at: string;
+  profiles?: { display_name: string; avatar_url: string | null } | null;
+}
+
+export const GUEST_GENERATION_LIMIT = 3;
+const GUEST_COUNT_KEY = "voice-maker-guest-generations";
+
+export function getGuestGenerationCount(): number {
+  try {
+    return Math.max(0, Number(localStorage.getItem(GUEST_COUNT_KEY)) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+export function incrementGuestGenerationCount(): number {
+  const next = getGuestGenerationCount() + 1;
+  try {
+    localStorage.setItem(GUEST_COUNT_KEY, String(next));
+  } catch {
+    // Best effort: the limit is a soft, browser-based gate.
+  }
+  return next;
+}
+
+/**
+ * Review prompt policy: ask once at 20 generations; if dismissed, ask once
+ * more at 50; never after a review is submitted or after the second ask.
+ * stage 0 = never asked, 1 = asked at 20 and dismissed, 2 = done asking.
+ */
+export function shouldShowReviewPrompt(
+  generationCount: number,
+  hasReview: boolean,
+  stage: number,
+): boolean {
+  if (hasReview || stage >= 2) return false;
+  if (stage === 0) return generationCount >= 20;
+  return generationCount >= 50;
+}
+
+export function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "V";
+  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
+async function attachSignedUrls(rows: Generation[]): Promise<Generation[]> {
+  if (!supabase || rows.length === 0) return rows;
+  const { data } = await supabase.storage
+    .from("voices")
+    .createSignedUrls(
+      rows.map((row) => row.audio_path),
+      60 * 60,
+    );
+  const byPath = new Map(
+    (data ?? []).map((entry) => [entry.path, entry.signedUrl]),
+  );
+  return rows.map((row) => ({ ...row, audioUrl: byPath.get(row.audio_path) ?? undefined }));
+}
+
+export async function fetchPopularGenerations(
+  currentUserId?: string,
+): Promise<Generation[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("generations")
+    .select("*, profiles(display_name, avatar_url)")
+    .eq("is_public", true)
+    .order("play_count", { ascending: false })
+    .order("like_count", { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  let rows = (data ?? []) as Generation[];
+  rows = await attachSignedUrls(rows);
+  if (currentUserId && rows.length > 0) {
+    const { data: likes } = await supabase
+      .from("likes")
+      .select("generation_id")
+      .eq("user_id", currentUserId)
+      .in(
+        "generation_id",
+        rows.map((row) => row.id),
+      );
+    const liked = new Set((likes ?? []).map((like) => like.generation_id));
+    rows = rows.map((row) => ({ ...row, likedByMe: liked.has(row.id) }));
+  }
+  return rows;
+}
+
+export async function fetchReviews(): Promise<Review[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("reviews")
+    .select("*, profiles(display_name, avatar_url)")
+    .order("created_at", { ascending: false })
+    .limit(12);
+  if (error) throw error;
+  return (data ?? []) as Review[];
+}
+
+export async function fetchMyGenerations(
+  userId: string,
+): Promise<Generation[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("generations")
+    .select("*, profiles(display_name, avatar_url)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return attachSignedUrls((data ?? []) as Generation[]);
+}
+
+export async function saveGenerationToCloud(input: {
+  userId: string;
+  clientId: string;
+  title: string;
+  script: string;
+  voice: string;
+  expression?: string;
+  base64: string;
+  mimeType: string;
+}): Promise<void> {
+  if (!supabase) return;
+  const binary = atob(input.base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], { type: input.mimeType || "audio/wav" });
+  const safeClientId = input.clientId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const audioPath = `${input.userId}/${safeClientId}.wav`;
+  const { error: uploadError } = await supabase.storage
+    .from("voices")
+    .upload(audioPath, blob, {
+      contentType: input.mimeType || "audio/wav",
+      upsert: true,
+    });
+  if (uploadError) throw uploadError;
+  const { error } = await supabase.from("generations").upsert(
+    {
+      user_id: input.userId,
+      client_id: input.clientId,
+      title: input.title.slice(0, 120),
+      script_excerpt: input.script.slice(0, 500),
+      voice: input.voice,
+      expression: input.expression ?? null,
+      audio_path: audioPath,
+    },
+    { onConflict: "user_id,client_id" },
+  );
+  if (error) throw error;
+}
+
+export async function setGenerationPublic(
+  id: string,
+  isPublic: boolean,
+): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase
+    .from("generations")
+    .update({ is_public: isPublic })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteGeneration(row: Generation): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase
+    .from("generations")
+    .delete()
+    .eq("id", row.id);
+  if (error) throw error;
+  await supabase.storage.from("voices").remove([row.audio_path]);
+}
+
+export async function incrementPlayCount(id: string): Promise<void> {
+  if (!supabase) return;
+  await supabase.rpc("increment_play_count", { generation_id: id });
+}
+
+export async function toggleLike(
+  userId: string,
+  generationId: string,
+  currentlyLiked: boolean,
+): Promise<void> {
+  if (!supabase) return;
+  if (currentlyLiked) {
+    const { error } = await supabase
+      .from("likes")
+      .delete()
+      .eq("user_id", userId)
+      .eq("generation_id", generationId);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase
+      .from("likes")
+      .insert({ user_id: userId, generation_id: generationId });
+    if (error) throw error;
+  }
+}
+
+export async function getReviewState(userId: string): Promise<{
+  generationCount: number;
+  hasReview: boolean;
+  stage: number;
+}> {
+  if (!supabase) return { generationCount: 0, hasReview: false, stage: 2 };
+  const [countResult, reviewResult, profileResult] = await Promise.all([
+    supabase
+      .from("generations")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
+    supabase.from("reviews").select("id").eq("user_id", userId).maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("review_prompt_stage")
+      .eq("id", userId)
+      .maybeSingle(),
+  ]);
+  return {
+    generationCount: countResult.count ?? 0,
+    hasReview: Boolean(reviewResult.data),
+    stage: profileResult.data?.review_prompt_stage ?? 0,
+  };
+}
+
+export async function submitReview(
+  userId: string,
+  rating: number,
+  body: string,
+): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("reviews").upsert(
+    { user_id: userId, rating, body: body.trim().slice(0, 1000) },
+    { onConflict: "user_id" },
+  );
+  if (error) throw error;
+  await supabase
+    .from("profiles")
+    .update({ review_prompt_stage: 2 })
+    .eq("id", userId);
+}
+
+export async function setReviewPromptStage(
+  userId: string,
+  stage: number,
+): Promise<void> {
+  if (!supabase) return;
+  await supabase
+    .from("profiles")
+    .update({ review_prompt_stage: stage })
+    .eq("id", userId);
+}

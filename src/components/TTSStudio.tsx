@@ -21,6 +21,8 @@ interface TTSStudioProps {
     message: string,
     durationMs?: number,
   ) => void;
+  canGenerate?: boolean;
+  onGenerateBlocked?: () => void;
 }
 
 export const TTSStudio: React.FC<TTSStudioProps> = ({
@@ -33,6 +35,8 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   onDeleteMyVoice,
   deletingVoiceId,
   showToast,
+  canGenerate,
+  onGenerateBlocked,
 }) => {
   const [showInfoModal, setShowInfoModal] = useState(false);
 
@@ -67,6 +71,8 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         myVoices={myVoices}
         onAudioGenerated={onAudioGenerated}
         showToast={showToast}
+        canGenerate={canGenerate}
+        onGenerateBlocked={onGenerateBlocked}
         onInfoClick={() => setShowInfoModal(true)}
         voicePicker={
           <>

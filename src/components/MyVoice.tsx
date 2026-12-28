@@ -287,6 +287,8 @@ interface MyVoiceProps {
     message: string,
     durationMs?: number,
   ) => void;
+  canGenerate?: boolean;
+  onGenerateBlocked?: () => void;
 }
 
 export const MyVoice: React.FC<MyVoiceProps> = ({
@@ -298,6 +300,8 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
   onDeleteVoice,
   deletingVoiceId,
   showToast,
+  canGenerate = true,
+  onGenerateBlocked,
 }) => {
   const [referenceClip, setReferenceClip] = useState<PreparedClip | null>(null);
   const [consentClip, setConsentClip] = useState<PreparedClip | null>(null);
@@ -700,14 +704,18 @@ export const MyVoice: React.FC<MyVoiceProps> = ({
           myVoices={voices}
           onAudioGenerated={onAudioGenerated}
           showToast={showToast}
-          canGenerate={Boolean(studioVoice)}
-          onGenerateBlocked={() =>
-            showToast(
-              "error",
-              "Create your voice above first — voice cloning needs a paid Gemini API plan.",
-              10000,
-            )
-          }
+          canGenerate={Boolean(studioVoice) && canGenerate}
+          onGenerateBlocked={() => {
+            if (!studioVoice) {
+              showToast(
+                "error",
+                "Create your voice above first — voice cloning needs a paid Gemini API plan.",
+                10000,
+              );
+            } else {
+              onGenerateBlocked?.();
+            }
+          }}
           showBrowserFallback={false}
           generateLabel="Generate With My Voice"
           voicePicker={
