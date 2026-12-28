@@ -28,7 +28,16 @@ function createClient(): GoogleGenAI | null {
 
 class AskAiError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  detail?: string;
+  constructor(status: number, message: string, detail?: string) { super(message); this.status = status; this.detail = detail; }
+}
+
+function sanitizedDetail(error: any): string {
+  const status = Number(error?.status || error?.code || 0);
+  const message = String(error?.message || '').slice(0, 300)
+    .replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]')
+    .replace(/\b\d{9,}\b/g, '[redacted]');
+  return status ? `${status}: ${message}` : message;
 }
 
 /** Map Gemini provider errors to clear English messages. Never leaks keys. */
@@ -50,7 +59,7 @@ function mapGeminiError(error: any, feature: string): AskAiError {
   if (status === 400) {
     return new AskAiError(400, 'Gemini could not process that request. Try a shorter message or a different attachment.');
   }
-  return new AskAiError(502, 'Ask AI could not reach Gemini. Please try again in a moment.');
+  return new AskAiError(502, 'Ask AI could not reach Gemini. Please try again in a moment.', sanitizedDetail(error));
 }
 
 function responseText(response: any): string {
@@ -66,12 +75,12 @@ async function generateChat(ai: GoogleGenAI, contents: any[], systemInstruction?
       return await ai.models.generateContent({
         model,
         contents,
-        config: { ...(systemInstruction ? { systemInstruction } : {}), maxOutputTokens: 4096 },
+        config: { ...(systemInstruction ? { systemInstruction } : {}), maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'low' as any } },
       });
     } catch (error: any) {
       lastError = error;
       const status = Number(error?.status || error?.code || 0);
-      const retryable = status === 429 || status === 404 || /429|quota|RESOURCE_EXHAUSTED|not found/i.test(String(error?.message || ''));
+      const retryable = status !== 401 && status !== 403;
       if (!retryable) throw error;
     }
   }
@@ -196,7 +205,7 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
       default: return jsonResponse(400, { error: 'Unknown Ask AI action.' });
     }
   } catch (error: unknown) {
-    if (error instanceof AskAiError) return jsonResponse(error.status, { error: error.message });
+    if (error instanceof AskAiError) return jsonResponse(error.status, { error: error.message, ...(error.detail ? { detail: error.detail } : {}) });
     console.error('Ask AI request failed:', error instanceof Error ? error.message : error);
     return jsonResponse(502, { error: 'Ask AI request failed. Please try again in a moment.' });
   }
