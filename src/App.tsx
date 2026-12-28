@@ -109,7 +109,7 @@ export default function App() {
         <main className={`w-full pt-1 ${activeTab === 'guide' ? 'flex h-[calc(100dvh-8.5rem)] min-h-0 flex-col sm:h-[calc(100dvh-7.5rem)]' : 'flex-1'}`}>
           <div hidden={activeTab !== 'home'}>
             <TTSStudio
-              initialText="রাত বারোটা। গ্রামের পুরোনো বাড়িটা থেকে হঠাৎ কারো হাঁটার শব্দ ভেসে এলো। কিন্তু বাড়িটাতে তো গত বিশ বছর ধরে কেউ থাকে না!"
+              initialText="At midnight, footsteps echoed from the old house in the village. But nobody had lived in that house for twenty years!"
               onNavigateToHistory={() => setActiveTab('history')}
               onAudioGenerated={handleAudioGenerated}
             />

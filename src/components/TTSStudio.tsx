@@ -1,26 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Volume2,
   Sparkles,
   Loader2,
   Settings,
   Info,
-  Sun,
-  Landmark,
-  Car,
   Keyboard,
   Clock,
   Radio,
   Music2,
   Upload,
   X,
-  Star,
-  Laugh,
-  Ghost,
+  Drama,
+  ChevronDown,
   FileText,
   Captions,
 } from 'lucide-react';
-import { VOICE_PROFILES, STYLE_PRESETS, QUICK_PROMPTS } from '../data/voiceData';
+import {
+  VOICE_PROFILES,
+  VOICE_EXPRESSIONS,
+  EXPRESSION_GROUPS,
+  INTENSITY_OPTIONS,
+  composeExpressionStyle,
+  QUICK_PROMPTS,
+  type ExpressionIntensity,
+} from '../data/voiceData';
 import {
   buildSrtSubtitles,
   containsBengali,
@@ -62,6 +65,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   const [inputText, setInputText] = useState(initialText);
   const [selectedVoice, setSelectedVoice] = useState('Fenrir');
   const [selectedStyle, setSelectedStyle] = useState('mystery-horror');
+  const [intensity, setIntensity] = useState<ExpressionIntensity>('normal');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState<{ current: number; total: number } | null>(null);
   const [currentAudio, setCurrentAudio] = useState<{
@@ -158,11 +162,12 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
     };
   }, [currentAudio, backgroundTrack, musicVolume, onAudioGenerated]);
 
-  const activeStyleObj =
-    STYLE_PRESETS.find((s) => s.id === selectedStyle) || STYLE_PRESETS[0];
+  const activeExpression =
+    VOICE_EXPRESSIONS.find((item) => item.id === selectedStyle) || VOICE_EXPRESSIONS[0];
+  const composedStyle = composeExpressionStyle(activeExpression, intensity);
 
   const generateChunk = async (chunkText: string, voiceToUse: string): Promise<string> => {
-    const cacheKey = `${voiceToUse}::${chunkText}::${activeStyleObj.value}`;
+    const cacheKey = `${voiceToUse}::${activeExpression.id}::${intensity}::${chunkText}::${composedStyle}`;
     const cachedBase64 = getCachedAudio(cacheKey);
     if (cachedBase64) return cachedBase64;
 
@@ -175,7 +180,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         const { response, data } = await postJson('/api/tts', {
           text: chunkText,
           voice: voiceToUse,
-          style: activeStyleObj.value,
+          style: composedStyle,
         });
         if (!response.ok) {
           if (response.status === 429 || data.isQuotaExceeded) {
@@ -375,7 +380,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             Converter
           </h2>
           <p className="text-xs sm:text-[13px] text-purple-200/80 leading-relaxed font-sans max-w-xs">
-            বাংলা funny ও রহস্যের গল্পসহ যেকোনো script থেকে ১–২ মিনিটের voice বানান — long script auto part-by-part তৈরি হয়ে এক audio হবে।
+            Turn any script into a 1–2 minute voice — funny, mystery, emotional and more. Scripts in English, Bengali and other languages are supported; long scripts are generated part by part and merged into one audio.
           </p>
         </div>
 
@@ -397,7 +402,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         <textarea
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          placeholder="এখানে আপনার গল্পের script লিখুন বা paste করুন..."
+          placeholder="Write or paste your story script here..."
           rows={8}
           className="w-full bg-transparent text-white text-sm placeholder:text-purple-300/40 outline-none resize-none font-sans leading-relaxed"
         />
@@ -631,50 +636,65 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         </div>
       </div>
 
-      {/* Voice Style Presets Section matching mockup */}
+      {/* Voice Expression dropdown: every emotion in one place */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-1.5 text-sm font-bold text-white px-1">
-          <Star className="h-3.5 w-3.5 fill-amber-400/20 text-amber-400" />
-          <span>Voice Style Presets</span>
+          <Drama className="h-4 w-4 text-[#C084FC]" />
+          <label htmlFor="voice-expression">Voice Expression</label>
+          <span className="text-[11px] font-medium text-purple-300/60">
+            ({VOICE_EXPRESSIONS.length} emotions)
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          {STYLE_PRESETS.map((preset) => {
-            const isSelected = selectedStyle === preset.id;
-            return (
+        <div className="relative">
+          <select
+            id="voice-expression"
+            value={selectedStyle}
+            onChange={(event) => setSelectedStyle(event.target.value)}
+            className="w-full appearance-none rounded-2xl border border-[#8B5CF6] bg-[#191038] px-4 py-3.5 pr-11 text-sm font-semibold text-white shadow-[0_0_18px_rgba(139,92,246,0.25)] outline-none transition-colors focus:border-[#C084FC] [&>optgroup]:bg-[#191038] [&>optgroup>option]:bg-[#120B27]"
+          >
+            {EXPRESSION_GROUPS.map((group) => (
+              <optgroup key={group.id} label={group.label}>
+                {VOICE_EXPRESSIONS.filter((item) => item.group === group.id).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C084FC]" />
+        </div>
+
+        <p className="px-1 text-xs leading-relaxed text-purple-200/75">
+          {activeExpression.description}
+        </p>
+
+        <div className="space-y-1.5">
+          <span className="px-1 text-xs font-semibold text-purple-200/80">
+            Emotion intensity
+          </span>
+          <div
+            className="grid grid-cols-3 rounded-2xl border border-[#392269] bg-[#0D081C] p-1"
+            role="group"
+            aria-label="Expression intensity"
+          >
+            {INTENSITY_OPTIONS.map((option) => (
               <button
-                key={preset.id}
+                key={option.id}
                 type="button"
-                onClick={() => setSelectedStyle(preset.id)}
-                className={`p-3 rounded-2xl text-left transition-all border flex items-start gap-2.5 ${
-                  isSelected
-                    ? 'bg-[#1C123D] border-[#8B5CF6] shadow-[0_0_12px_rgba(139,92,246,0.25)]'
-                    : 'bg-[#120B27] border-[#2B1A52] hover:bg-[#160E30]'
+                onClick={() => setIntensity(option.id)}
+                aria-pressed={intensity === option.id}
+                className={`flex min-h-10 items-center justify-center rounded-xl px-2 py-1 text-xs font-bold transition-colors ${
+                  intensity === option.id
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-purple-300/70 hover:text-white'
                 }`}
               >
-                <div
-                  className={`mt-0.5 shrink-0 ${
-                    isSelected ? 'text-[#C084FC]' : 'text-purple-400/70'
-                  }`}
-                >
-                  {preset.id === 'bangla-funny' && <Laugh className="w-4 h-4" />}
-                  {preset.id === 'mystery-horror' && <Ghost className="w-4 h-4" />}
-                  {preset.id === 'warm' && <Sun className="w-4 h-4" />}
-                  {preset.id === 'storyteller' && <Landmark className="w-4 h-4" />}
-                  {preset.id === 'local' && <Car className="w-4 h-4" />}
-                  {preset.id === 'slow' && <Volume2 className="w-4 h-4" />}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">
-                    {preset.titleBn}
-                  </div>
-                  <div className="text-[11px] text-purple-300/60 truncate">
-                    {preset.subtitleEn}
-                  </div>
-                </div>
+                <span>{option.label}</span>
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 

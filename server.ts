@@ -49,7 +49,7 @@ app.post('/api/tts', async (req, res) => {
     if (text.length > 2000) {
       return res.status(400).json({ error: 'Send long scripts in smaller parts (the app does this automatically).' });
     }
-    if (typeof style !== 'string' || style.length > 500) {
+    if (typeof style !== 'string' || style.length > 600) {
       return res.status(400).json({ error: 'Style instructions are too long.' });
     }
 

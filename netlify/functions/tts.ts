@@ -65,7 +65,7 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
     if (text.length > 2000) {
       return jsonResponse(400, { error: 'Send long scripts in smaller parts (the app does this automatically).' });
     }
-    if (typeof style !== 'string' || style.length > 500) {
+    if (typeof style !== 'string' || style.length > 600) {
       return jsonResponse(400, { error: 'Style instructions are too long.' });
     }
 

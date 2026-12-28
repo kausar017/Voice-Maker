@@ -268,7 +268,7 @@ export const AICopilot: React.FC = () => {
     'How do I make a 1-minute Bangla mystery voice?',
     'Give me a funny story idea for a 1-minute voice',
     'Which voice and style should I use for a horror story?',
-    '১ মিনিটের রহস্যের গল্পের script লিখে দাও',
+    'Write a 1-minute mystery story script for me',
   ];
 
   return (
@@ -290,8 +290,8 @@ export const AICopilot: React.FC = () => {
           <div className="mx-auto w-full max-w-2xl space-y-5">
             <div className="text-center">
               <Sparkles className="mx-auto mb-3 h-6 w-6 text-emerald-300" />
-              <h2 className="text-2xl font-semibold text-white">কী সাহায্য লাগবে?</h2>
-              <p className="mt-2 text-sm text-purple-200/70">Tool ব্যবহার, voice/style বাছাই, বা funny ও রহস্যের গল্পের idea — যেকোনো কিছু জিজ্ঞেস করুন।</p>
+              <h2 className="text-2xl font-semibold text-white">How can I help?</h2>
+              <p className="mt-2 text-sm text-purple-200/70">Ask anything — how to use the tool, which voice and expression to pick, or ideas for funny and mystery stories.</p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {suggestions.map((suggestion) => (

@@ -5,7 +5,7 @@ Voice-Maker is an AI-powered voice studio for turning text into speech, built fo
 ## Features
 
 - Generate speech from Bengali or English text with 5 selectable voices.
-- Style presets including **বাংলা Funny** and **রহস্য / Horror**, plus Warm, Storyteller, Conversational, and Slow & Clear.
+- **Expression dropdown with 31 emotions** in 6 groups (General, Joy & Laughter, Sadness & Crying, Fear & Mystery, Anger & Power, Calm & Love) — including Funny Comedy, Laughing, Crying, Sorrow & Pain, Mystery/Horror, Angry, Whisper, and Romantic — with a Mild/Normal/Strong intensity control. The website UI is in English; scripts in English, Bengali and other languages are supported.
 - Long scripts are split into parts automatically, generated part by part with progress (e.g. part 2/4), and merged into one downloadable audio. Finished parts are cached, so retrying after a quota limit resumes instead of starting over.
 - Script editor shows character count, word count, estimated duration, and how many parts a long script will use.
 - Add expressive speech cues such as laughter, breaths, and backchannel responses.
