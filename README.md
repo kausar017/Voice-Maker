@@ -4,7 +4,8 @@ Voice-Maker is an AI-powered voice studio for turning text into speech, built fo
 
 ## Features
 
-- Generate speech from Bengali or English text with 5 selectable voices.
+- Generate speech from English, Bengali and other-language scripts with 5 selectable voices.
+- **My Voice — clone your own voice:** record or upload a 10–30 second reference clip plus a short consent recording (exact sentence shown in the app, in English by default with Bengali/Hindi/Arabic/Spanish options), and generate speech in your own voice with any expression. Uses Gemini Voice Replication; **requires a Paid Tier 1 or higher Gemini project** — voice cloning is not available on the free tier, and the app shows a toast saying so while keeping your recordings ready to retry. Cloned voice profiles are stored in your Google project for up to 1 year from last use and can be deleted in the app.
 - **Expression dropdown with 31 emotions** in 6 groups (General, Joy & Laughter, Sadness & Crying, Fear & Mystery, Anger & Power, Calm & Love) — including Funny Comedy, Laughing, Crying, Sorrow & Pain, Mystery/Horror, Angry, Whisper, and Romantic — with a Mild/Normal/Strong intensity control. The website UI is in English; scripts in English, Bengali and other languages are supported.
 - Long scripts are split into parts automatically, generated part by part with progress (e.g. part 2/4), and merged into one downloadable audio. Finished parts are cached, so retrying after a quota limit resumes instead of starting over.
 - Script editor shows character count, word count, estimated duration, and how many parts a long script will use.
@@ -27,7 +28,7 @@ Voice-Maker is an AI-powered voice studio for turning text into speech, built fo
 ## Requirements
 
 - Node.js and npm
-- A Google Gemini API key for speech and music features
+- A Google Gemini API key for speech and music features (Paid Tier 1 or higher if you want My Voice cloning; the free tier cannot clone voices)
 - An OpenAI API key for the Ask AI assistant
 
 ## Getting Started

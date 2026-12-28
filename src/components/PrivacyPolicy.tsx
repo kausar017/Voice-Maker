@@ -12,6 +12,7 @@ const policySections = [
       'When you use speech generation, the text, selected voice, and style instructions you submit are sent to Google Gemini to create audio. When you use AI music generation, your music description is sent to Google Gemini to create a music clip.',
       'Text and attached images submitted to Ask AI are sent to OpenAI for conversation and image analysis. Image prompts are sent to OpenAI to create images. Voice recordings are sent to OpenAI for transcription, and response text is sent to OpenAI to create spoken replies.',
       'Audio files you choose with the Background Music upload control are processed in your browser to preview and mix with generated speech. The app does not upload those selected files to its server.',
+      'If you use My Voice cloning, your reference recording (10–30 seconds) and consent recording are converted in your browser to 24 kHz mono WAV and sent through this app’s server to Google Gemini to create a synthetic model of your own voice. Only clone your own voice, with the consent sentence read word for word.',
     ],
   },
   {
@@ -37,6 +38,7 @@ const policySections = [
     title: 'Storage, cookies, and analytics',
     paragraphs: [
       'Voice-Maker does not require an account. Generated speech history is stored in this browser’s IndexedDB until you clear them or remove browser site data. The app uses in-memory caching for speech during a server session.',
+      'A cloned voice profile is stored by Google in the Gemini project behind the server API key for up to 1 year from last use. This browser only remembers the voice name and ID. You can delete a cloned voice at any time from the Choose a Voice list, which also asks Google to delete the stored profile. Voice cloning requires a paid Gemini API plan and is not available on the free tier.',
     ],
   },
   {

@@ -12,6 +12,8 @@ import {
   X,
   Drama,
   ChevronDown,
+  Trash2,
+  UserRound,
   FileText,
   Captions,
 } from 'lucide-react';
@@ -35,6 +37,9 @@ import {
 import { mergeAudioPartsBase64 } from '../utils/wavMerge';
 import microphoneImage from '../assets/images/microphone_glow_violet_1790654219590.jpg';
 import { AudioPlayer } from './AudioPlayer';
+import { MyVoice } from './MyVoice';
+import { ToastStack, useToasts } from './Toast';
+import { loadMyVoices, saveMyVoices, type MyVoiceProfile } from '../utils/myVoices';
 import { postJson } from '../utils/api';
 import { audioBlobToBase64, base64AudioToBlob, mixSpeechWithMusic } from '../utils/audioMix';
 import type { GeneratedAudioHistoryItem } from '../utils/audioHistory';
@@ -88,6 +93,9 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
   const [isGeneratingMusic, setIsGeneratingMusic] = useState(false);
   const [isMixingAudio, setIsMixingAudio] = useState(false);
   const [musicError, setMusicError] = useState<string | null>(null);
+  const [myVoices, setMyVoices] = useState<MyVoiceProfile[]>(() => loadMyVoices());
+  const [deletingVoiceId, setDeletingVoiceId] = useState<string | null>(null);
+  const { toasts, showToast, dismissToast } = useToasts();
 
   // Timer effect for rate-limit cooldown
   useEffect(() => {
@@ -166,6 +174,41 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
     VOICE_EXPRESSIONS.find((item) => item.id === selectedStyle) || VOICE_EXPRESSIONS[0];
   const composedStyle = composeExpressionStyle(activeExpression, intensity);
 
+  const handleMyVoiceCreated = (voice: MyVoiceProfile) => {
+    setMyVoices((voices) => {
+      const next = [voice, ...voices.filter((item) => item.id !== voice.id)];
+      saveMyVoices(next);
+      return next;
+    });
+    setSelectedVoice(voice.id);
+  };
+
+  const handleDeleteMyVoice = async (voice: MyVoiceProfile) => {
+    if (!window.confirm(`Delete "${voice.name}"? This permanently removes the cloned voice from your Google project.`)) {
+      return;
+    }
+    setDeletingVoiceId(voice.id);
+    try {
+      const response = await fetch(`/api/voices/${encodeURIComponent(voice.id)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok && data.code !== 'voice_not_found') {
+        throw new Error(data.error || 'Could not delete this voice. Please try again.');
+      }
+      setMyVoices((voices) => {
+        const next = voices.filter((item) => item.id !== voice.id);
+        saveMyVoices(next);
+        return next;
+      });
+      if (selectedVoice === voice.id) setSelectedVoice('Fenrir');
+      showToast('success', `"${voice.name}" was deleted.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not delete this voice. Please try again.');
+    } finally {
+      setDeletingVoiceId(null);
+    }
+  };
+
+
   const generateChunk = async (chunkText: string, voiceToUse: string): Promise<string> => {
     const cacheKey = `${voiceToUse}::${activeExpression.id}::${intensity}::${chunkText}::${composedStyle}`;
     const cachedBase64 = getCachedAudio(cacheKey);
@@ -188,6 +231,13 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             setQuotaCountdown(waitTime);
             throw new Error(
               `Gemini TTS free tier limit reached. Please wait ${waitTime}s, then press Generate again — finished parts are kept.`
+            );
+          }
+          if (data.code === 'paid_tier_required') {
+            showToast(
+              'error',
+              "Voice cloning needs a paid Gemini API plan — it's not available on the free tier. Add a paid API key to use My Voice.",
+              10000,
             );
           }
           throw new Error(data.error || 'Failed to generate speech audio.');
@@ -226,20 +276,21 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         parts.push(await generateChunk(chunks[index], voiceToUse));
       }
       const mergedBase64 = await mergeAudioPartsBase64(parts);
+      const voiceLabel = myVoices.find((voice) => voice.id === voiceToUse)?.name || voiceToUse;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const createdAt = Date.now();
       setCurrentAudio({
         id,
         base64: mergedBase64,
         text: script,
-        voice: voiceToUse,
+        voice: voiceLabel,
         createdAt,
         modelUsed: chunks.length > 1 ? `gemini-tts (${chunks.length} parts merged)` : 'gemini-tts',
       });
       onAudioGenerated?.({
         id,
         text: script,
-        voice: voiceToUse,
+        voice: voiceLabel,
         base64: mergedBase64,
         mimeType: 'audio/wav',
         createdAt,
@@ -633,6 +684,61 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               </button>
             );
           })}
+
+          {myVoices.map((voice) => {
+            const isSelected = selectedVoice === voice.id;
+            return (
+              <div
+                key={voice.id}
+                className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 transition-all ${
+                  isSelected
+                    ? 'border-emerald-400/70 bg-[#10251C] shadow-[0_0_18px_rgba(52,211,153,0.25)]'
+                    : 'border-[#2B1A52] bg-[#120B27] hover:bg-[#160E30]'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedVoice(voice.id)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 rounded-xl"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                    <UserRound className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold text-white">{voice.name}</span>
+                    <span className="block text-xs text-emerald-200/70">Your cloned voice</span>
+                  </span>
+                  <span className="ml-auto shrink-0 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
+                    My Voice
+                  </span>
+                  <span className="shrink-0 text-emerald-300">
+                    {isSelected ? (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-emerald-300">
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+                      </span>
+                    ) : (
+                      <span className="block h-5 w-5 rounded-full border-2 border-emerald-800/70" />
+                    )}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteMyVoice(voice)}
+                  disabled={deletingVoiceId === voice.id}
+                  title={`Delete ${voice.name}`}
+                  aria-label={`Delete ${voice.name}`}
+                  className="shrink-0 rounded-lg p-2 text-purple-300/60 transition-colors hover:bg-rose-950/60 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {deletingVoiceId === voice.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -700,6 +806,8 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
 
         </div>
       </div>
+
+      <MyVoice onCreated={handleMyVoiceCreated} showToast={showToast} />
 
       {/* Quota Exceeded / Rate Limit Alert with Live Countdown */}
       {quotaCountdown !== null && quotaCountdown > 0 && (
@@ -785,7 +893,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
             ? currentAudio.text
             : 'Your audio will appear here'
         }
-        voiceName={currentAudio?.voice}
+        voiceName={currentAudio ? myVoices.find((voice) => voice.id === currentAudio.voice)?.name || currentAudio.voice : undefined}
         autoPlay={true}
       />
 
@@ -810,6 +918,8 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
         </button>
         <span className="text-[11px] text-purple-300/50">Download the audio above, then hand audio + script to your video editor.</span>
       </div>
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {/* Information Modal */}
       {showInfoModal && (
@@ -836,6 +946,7 @@ export const TTSStudio: React.FC<TTSStudioProps> = ({
               <div>• <strong>Zephyr:</strong> Modern, articulate and straightforward</div>
               <div>• <strong>Fenrir:</strong> Deep, resonant and authoritative</div>
               <div>• <strong>Charon:</strong> Cinematic storyteller and narrator</div>
+              <div>• <strong>My Voice:</strong> Clone your own voice with two short recordings (paid Gemini API plan required)</div>
             </div>
             <button
               onClick={() => setShowInfoModal(false)}

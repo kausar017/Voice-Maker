@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { isCustomVoiceId, mapVoiceCloneError, synthesizeWithClonedVoice, CLONE_MODEL } from './voiceClone';
 
 type NetlifyEvent = {
   httpMethod: string;
@@ -70,10 +71,36 @@ export async function handler(event: NetlifyEvent): Promise<NetlifyResponse> {
     }
 
     const validVoices = ['Kore', 'Puck', 'Fenrir', 'Zephyr', 'Charon'];
-    const selectedVoice = validVoices.includes(voice) ? voice : 'Kore';
+    const isCustomVoice = isCustomVoiceId(voice);
+    const selectedVoice = isCustomVoice || validVoices.includes(voice) ? voice : 'Kore';
     const cacheKey = `${selectedVoice}::${text.trim()}::${style}`;
     const cached = audioCache.get(cacheKey);
     if (cached) return jsonResponse(200, { ...cached, cached: true });
+
+    // Cloned voices synthesize through the Interactions API on the model the
+    // voice was created for. No silent fallback to the lite model: quota or
+    // tier errors are reported clearly instead.
+    if (isCustomVoice) {
+      try {
+        const audioBase64 = await synthesizeWithClonedVoice(process.env.GEMINI_API_KEY!, {
+          text: text.trim(),
+          voiceId: selectedVoice,
+          style,
+        });
+        const payload = { audioBase64, mimeType: 'audio/wav', voice: selectedVoice, modelUsed: CLONE_MODEL };
+        if (audioCache.size >= 100) audioCache.delete(audioCache.keys().next().value!);
+        audioCache.set(cacheKey, payload);
+        return jsonResponse(200, payload);
+      } catch (error: any) {
+        const mapped = mapVoiceCloneError(error, 'synthesize');
+        return jsonResponse(mapped.status, {
+          error: mapped.message,
+          code: mapped.code,
+          isQuotaExceeded: mapped.status === 429,
+          retrySeconds: mapped.status === 429 ? 60 : undefined,
+        });
+      }
+    }
 
     let response;
     let modelUsed = 'gemini-3.8-flash-tts';

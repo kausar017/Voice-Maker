@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { handler as guideAskHandler } from './netlify/functions/guide-ask';
+import { handler as voicesHandler } from './netlify/functions/voices';
+import { isCustomVoiceId, mapVoiceCloneError, synthesizeWithClonedVoice, CLONE_MODEL } from './netlify/functions/voiceClone';
 
 dotenv.config();
 
@@ -54,7 +56,8 @@ app.post('/api/tts', async (req, res) => {
     }
 
     const validVoices = ['Kore', 'Puck', 'Fenrir', 'Zephyr', 'Charon'];
-    const selectedVoice = validVoices.includes(voice) ? voice : 'Kore';
+    const isCustomVoice = isCustomVoiceId(voice);
+    const selectedVoice = isCustomVoice || validVoices.includes(voice) ? voice : 'Kore';
     const cacheKey = `${selectedVoice}::${text.trim()}::${style}`;
 
     // Return cached audio if available
@@ -64,6 +67,32 @@ app.post('/api/tts', async (req, res) => {
         ...cached,
         cached: true,
       });
+    }
+
+    // Cloned voices: Interactions API on the creation model, no lite fallback.
+    if (isCustomVoice) {
+      try {
+        const audioBase64 = await synthesizeWithClonedVoice(process.env.GEMINI_API_KEY!, {
+          text: text.trim(),
+          voiceId: selectedVoice,
+          style,
+        });
+        const payload = { audioBase64, mimeType: 'audio/wav', voice: selectedVoice, modelUsed: CLONE_MODEL };
+        if (ttsAudioCache.size > 100) {
+          const firstKey = ttsAudioCache.keys().next().value;
+          if (firstKey) ttsAudioCache.delete(firstKey);
+        }
+        ttsAudioCache.set(cacheKey, payload);
+        return res.json(payload);
+      } catch (error: any) {
+        const mapped = mapVoiceCloneError(error, 'synthesize');
+        return res.status(mapped.status).json({
+          error: mapped.message,
+          code: mapped.code,
+          isQuotaExceeded: mapped.status === 429,
+          retrySeconds: mapped.status === 429 ? 60 : undefined,
+        });
+      }
     }
 
     let base64Audio: string | undefined;
@@ -183,6 +212,24 @@ app.post('/api/tts', async (req, res) => {
       error: error.message || 'Failed to generate speech with TTS',
     });
   }
+});
+
+app.post('/api/voices', async (req, res) => {
+  const result = await voicesHandler({
+    httpMethod: req.method,
+    body: JSON.stringify(req.body),
+    path: req.path,
+  });
+  res.status(result.statusCode).set(result.headers).send(result.body);
+});
+
+app.delete('/api/voices/:id', async (req, res) => {
+  const result = await voicesHandler({
+    httpMethod: req.method,
+    body: JSON.stringify({ id: req.params.id }),
+    path: req.path,
+  });
+  res.status(result.statusCode).set(result.headers).send(result.body);
 });
 
 app.post('/api/guide-ask', async (req, res) => {
