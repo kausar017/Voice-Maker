@@ -35,6 +35,12 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/api/video"
+  to = "/.netlify/functions/video"
+  status = 200
+  force = true
+
 # SPA fallback for /, /app, /login, /signup, /privacy (after /api/* rules)
 [[redirects]]
   from = "/*"

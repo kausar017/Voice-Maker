@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { handler as guideAskHandler } from './netlify/functions/guide-ask';
 import { handler as voicesHandler } from './netlify/functions/voices';
+import { handler as videoHandler } from './netlify/functions/video';
 import { isCustomVoiceId, mapVoiceCloneError, synthesizeWithClonedVoice, CLONE_MODEL } from './netlify/functions/voiceClone';
 
 dotenv.config();
@@ -15,7 +16,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '30mb' }));
 
 // Initializing the server-side Gemini SDK instance with mandatory User-Agent
 const ai = process.env.GEMINI_API_KEY
@@ -228,6 +229,14 @@ app.delete('/api/voices/:id', async (req, res) => {
     httpMethod: req.method,
     body: JSON.stringify({ id: req.params.id }),
     path: req.path,
+  });
+  res.status(result.statusCode).set(result.headers).send(result.body);
+});
+
+app.post('/api/video', async (req, res) => {
+  const result = await videoHandler({
+    httpMethod: req.method,
+    body: JSON.stringify(req.body),
   });
   res.status(result.statusCode).set(result.headers).send(result.body);
 });

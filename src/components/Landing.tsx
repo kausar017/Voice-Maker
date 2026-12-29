@@ -55,6 +55,11 @@ const FEATURES = [
     body: "Download the audio together with the script and estimated subtitles, ready for your video editor.",
   },
   {
+    icon: Clapperboard,
+    title: "Video Studio",
+    body: "Upload character images, write the scene script with dialogue, and generate video clips you can extend scene by scene. Video generation needs a paid Gemini API plan.",
+  },
+  {
     icon: Sparkles,
     title: "Ask AI help and ideas",
     body: "Stuck on a script or a setting? Ask AI explains how to use Voice-Maker and helps you shape story ideas.",
@@ -91,6 +96,10 @@ const FAQS = [
   {
     q: "Can I use my own voice?",
     a: "Yes — the My Voice tab can clone your own voice from a short recording plus a consent phrase. Voice cloning requires a paid Gemini API plan; on the free tier you will see a clear message instead.",
+  },
+  {
+    q: "Can I create videos too?",
+    a: "Yes — Video Studio turns character images and a scene script with dialogue into video clips, and each clip can be extended to continue the story. Video generation requires a paid Gemini API plan and a free account; on the free tier you will see a clear message instead.",
   },
   {
     q: "Are my generated voices public?",
@@ -369,7 +378,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               {[
                 ["1. Write the script", "Paste your story. Short sentences and a hook in the first line keep listeners watching."],
                 ["2. Choose voice and emotion", "Pick a studio voice or your cloned voice, then set the expression and intensity."],
-                ["3. Generate and export", "Download the audio with the script and subtitles, add your visuals, and publish."],
+                ["3. Generate and export", "Download the audio with the script and subtitles, or generate the scene video in Video Studio, and publish."],
               ].map(([title, body]) => (
                 <li
                   key={title}
@@ -544,6 +553,7 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
                   <li>Cloud history on every device</li>
                   <li>Publish voices to Most Popular User Voices</li>
                   <li>Leave a review for other creators</li>
+                  <li>Video Studio access (paid Gemini API plan required)</li>
                 </ul>
                 <a
                   href="/signup"
@@ -555,8 +565,8 @@ export const Landing: React.FC<LandingProps> = ({ navigate }) => {
               </article>
             </div>
             <p className="mt-4 text-xs text-zinc-500">
-              Voice cloning uses a paid Gemini API plan and is not included in
-              the free account.
+              Voice cloning and Video Studio use a paid Gemini API plan and are
+              not included in the free account.
             </p>
           </div>
         </section>

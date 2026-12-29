@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Bot, Mic, AudioLines, Home, LogIn, LogOut } from "lucide-react";
+import { Clock, Bot, Mic, AudioLines, Clapperboard, Home, LogIn, LogOut } from "lucide-react";
 import { TTSStudio } from "./components/TTSStudio";
 import { MyVoice } from "./components/MyVoice";
+import { VideoStudio } from "./components/VideoStudio";
 import { GenerationProvider, useGeneration } from "./lib/generation";
 import {
   loadMyVoices,
@@ -41,10 +42,10 @@ import {
   type GeneratedAudioHistoryItem,
 } from "./utils/audioHistory";
 
-type AppTab = "home" | "my-voice" | "history" | "guide" | "privacy";
+type AppTab = "home" | "my-voice" | "video" | "history" | "guide" | "privacy";
 
 const ACTIVE_TAB_KEY = "voicemack-active-tab";
-const APP_TABS: AppTab[] = ["home", "my-voice", "history", "guide", "privacy"];
+const APP_TABS: AppTab[] = ["home", "my-voice", "video", "history", "guide", "privacy"];
 
 function getSavedTab(): AppTab {
   try {
@@ -70,6 +71,7 @@ const NAV_ITEMS: {
     mobileLabel: "My Voice",
     icon: AudioLines,
   },
+  { id: "video", label: "Video Studio", mobileLabel: "Video", icon: Clapperboard },
   { id: "history", label: "History", mobileLabel: "History", icon: Clock },
   { id: "guide", label: "Ask AI", mobileLabel: "Ask AI", icon: Bot },
 ];
@@ -652,6 +654,13 @@ function Dashboard({ navigate }: DashboardProps) {
                 showToast={showToast}
                 canGenerate={!guestLimitReached}
                 onGenerateBlocked={handleGenerateBlocked}
+              />
+            </div>
+            <div hidden={activeTab !== "video"}>
+              <VideoStudio
+                isSignedIn={Boolean(user)}
+                onSignIn={() => navigate("/signup")}
+                showToast={showToast}
               />
             </div>
             <div hidden={activeTab !== "history"}>
