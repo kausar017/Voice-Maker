@@ -106,7 +106,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     musicError,
   } = studio;
   const [isBrowserSpeaking, setIsBrowserSpeaking] = useState(false);
-  const [musicOpen, setMusicOpen] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const setInputText = (value: string | ((prev: string) => string)) =>
     updateStudio(idPrefix, (prev) => ({
       inputText: typeof value === "function" ? value(prev.inputText) : value,
@@ -389,30 +389,24 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             aria-labelledby={`${idPrefix}-background-music-heading`}
           >
             <div className="flex items-center gap-2">
+              <Music2 className="h-4 w-4 shrink-0 text-zinc-400" />
+              <h2 id={`${idPrefix}-background-music-heading`} className="shrink-0 text-sm font-semibold text-white">
+                Background Music
+              </h2>
               <button
                 type="button"
-                onClick={() => setMusicOpen((open) => !open)}
-                aria-expanded={musicOpen}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-white"
+                onClick={() => backgroundTrack && setCropOpen((open) => !open)}
+                disabled={!backgroundTrack}
+                aria-expanded={cropOpen}
+                className="min-w-0 flex-1 truncate rounded-md border border-line-strong bg-panel px-2 py-1 text-center text-[11px] font-semibold text-zinc-200 transition-colors hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Music2 className="h-4 w-4 shrink-0 text-zinc-400" />
-                <h2 id={`${idPrefix}-background-music-heading`} className="shrink-0">
-                  Background Music
-                </h2>
-                <span className="min-w-0 flex-1 truncate rounded-md border border-line-strong bg-panel px-2 py-1 text-center text-[11px] font-normal text-zinc-300">
-                  {backgroundTrack
-                    ? `${backgroundTrack.name} · ${musicVolume}%`
-                    : "Add music"}
-                </span>
-                <ChevronDown
-                  className={`ml-auto h-4 w-4 shrink-0 text-zinc-400 transition-transform ${musicOpen ? "rotate-180" : ""}`}
-                />
+                {backgroundTrack ? "Edit music — crop" : "Add music first"}
               </button>
               {backgroundTrack && (
                 <button
                   type="button"
-                  onClick={() => { if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url); updateStudio(idPrefix, { backgroundTrack: null, mixedAudioUrl: null, musicTrimStart: 0, musicTrimEnd: null }); }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                  onClick={() => { URL.revokeObjectURL(backgroundTrack.url); setCropOpen(false); updateStudio(idPrefix, { backgroundTrack: null, mixedAudioUrl: null, musicTrimStart: 0, musicTrimEnd: null }); }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
                   title="Remove background music"
                   aria-label="Remove background music"
                 >
@@ -421,15 +415,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               )}
             </div>
 
-            {musicOpen && (
-              <>
-              <button
-                type="button"
-                aria-label="Close background music controls"
-                onClick={() => setMusicOpen(false)}
-                className="fixed inset-0 z-40 cursor-default bg-black/40"
-              />
-              <div className="absolute inset-x-0 top-full z-50 mt-2 space-y-2 rounded-2xl border border-line-strong bg-surface p-3 shadow-2xl">
+            <div className="mt-2 space-y-2">
             <div
               className="grid grid-cols-2 rounded-xl border border-line-strong bg-panel p-1"
               role="group"
@@ -515,13 +501,75 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   {backgroundTrack.name}
                 </div>
                 <audio
-                  id={`${idPrefix}-music-preview`}
                   controls
                   preload="metadata"
                   src={backgroundTrack.url}
                   className="h-8 w-full"
                 />
-                {musicDuration > 1 && (
+              </div>
+            )}
+
+            <label
+              className="block space-y-1.5"
+              htmlFor={`${idPrefix}-music-volume`}
+            >
+              <span className="flex items-center justify-between text-xs text-zinc-300">
+                <span>Music level</span>
+                <span className="font-mono text-zinc-400">{musicVolume}%</span>
+              </span>
+              <input
+                id={`${idPrefix}-music-volume`}
+                type="range"
+                min="0"
+                max="40"
+                step="1"
+                value={musicVolume}
+                onChange={(event) => setMusicVolume(Number(event.target.value))}
+                disabled={!backgroundTrack}
+                className="h-2 w-full cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40"
+              />
+            </label>
+
+            {isMixingAudio && (
+              <p className="text-xs text-zinc-400">
+                Mixing music with your generated voice...
+              </p>
+            )}
+            {musicError && (
+              <p role="alert" className="text-xs text-rose-300">
+                {musicError}
+              </p>
+            )}
+            </div>
+            {cropOpen && backgroundTrack && musicDuration > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close crop editor"
+                  onClick={() => setCropOpen(false)}
+                  className="fixed inset-0 z-40 cursor-default bg-black/40"
+                />
+                <div className="absolute inset-x-0 top-12 z-50 space-y-2 rounded-2xl border border-line-strong bg-surface p-3 shadow-2xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <Scissors className="h-3.5 w-3.5 text-zinc-400" /> Edit music — crop
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCropOpen(false)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                      aria-label="Close crop editor"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <audio
+                    id={`${idPrefix}-music-preview`}
+                    controls
+                    preload="metadata"
+                    src={backgroundTrack.url}
+                    className="h-8 w-full"
+                  />
                   <div className="space-y-1 border-t border-line pt-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
@@ -576,42 +624,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       </button>
                     </div>
                   </div>
-                )}
-              </div>
-            )}
-
-            <label
-              className="block space-y-1.5"
-              htmlFor={`${idPrefix}-music-volume`}
-            >
-              <span className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Music level</span>
-                <span className="font-mono text-zinc-400">{musicVolume}%</span>
-              </span>
-              <input
-                id={`${idPrefix}-music-volume`}
-                type="range"
-                min="0"
-                max="40"
-                step="1"
-                value={musicVolume}
-                onChange={(event) => setMusicVolume(Number(event.target.value))}
-                disabled={!backgroundTrack}
-                className="h-2 w-full cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40"
-              />
-            </label>
-
-            {isMixingAudio && (
-              <p className="text-xs text-zinc-400">
-                Mixing music with your generated voice...
-              </p>
-            )}
-            {musicError && (
-              <p role="alert" className="text-xs text-rose-300">
-                {musicError}
-              </p>
-            )}
-              </div>
+                </div>
               </>
             )}
           </section>
