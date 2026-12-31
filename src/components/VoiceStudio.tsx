@@ -384,7 +384,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           </div>
 
           <section
-            className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-md"
+            className="space-y-2 rounded-2xl border border-line bg-surface p-3 shadow-md"
             aria-labelledby={`${idPrefix}-background-music-heading`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -416,7 +416,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 type="button"
                 onClick={() => setMusicMode("ai")}
                 aria-pressed={musicMode === "ai"}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "ai" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
+                className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "ai" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
               >
                 <Sparkles className="h-3.5 w-3.5" /> AI music
               </button>
@@ -424,7 +424,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 type="button"
                 onClick={() => setMusicMode("upload")}
                 aria-pressed={musicMode === "upload"}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "upload" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
+                className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${musicMode === "upload" ? "bg-line-strong text-white" : "text-zinc-400 hover:text-white"}`}
               >
                 <Upload className="h-3.5 w-3.5" /> Upload audio
               </button>
@@ -445,9 +445,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     setMusicPrompt(event.target.value.slice(0, 500))
                   }
                   maxLength={500}
-                  rows={2}
+                  rows={1}
                   placeholder="e.g. Gentle piano and soft strings, calm mood"
-                  className="w-full resize-y rounded-xl border border-line-strong bg-panel px-3 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent"
+                  className="w-full resize-y rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[11px] text-zinc-400">
@@ -469,7 +469,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </div>
               </div>
             ) : (
-              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-panel px-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-surface-raised">
+              <label className="flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-700 bg-panel px-3 text-xs font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-surface-raised">
                 <Upload className="h-4 w-4 text-zinc-400" />
                 {backgroundTrack
                   ? "Choose a different audio file"
@@ -484,7 +484,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             )}
 
             {backgroundTrack && (
-              <div className="space-y-2 rounded-xl border border-line-strong bg-panel p-3">
+              <div className="space-y-1.5 rounded-lg border border-line-strong bg-panel p-2">
                 <div
                   className="truncate text-xs font-medium text-white"
                   title={backgroundTrack.name}
@@ -496,22 +496,22 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   controls
                   preload="metadata"
                   src={backgroundTrack.url}
-                  className="h-9 w-full"
+                  className="h-8 w-full"
                 />
                 {musicDuration > 1 && (
-                  <div className="space-y-2 border-t border-line pt-2.5">
+                  <div className="space-y-1 border-t border-line pt-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
                         <Scissors className="h-3.5 w-3.5 text-zinc-400" />
-                        Crop music — use only this part
+                        Crop
                       </span>
                       <span className="font-mono text-[11px] text-zinc-400">
                         {formatDuration(trimStart)} – {formatDuration(trimEnd)}
                         {" "}({formatDuration(Math.max(0, trimEnd - trimStart))})
                       </span>
                     </div>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-zinc-400">Start</span>
+                    <label className="flex items-center gap-2">
+                      <span className="w-8 shrink-0 text-[11px] text-zinc-400">Start</span>
                       <input
                         type="range"
                         min="0"
@@ -523,8 +523,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                         aria-label="Music crop start"
                       />
                     </label>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-zinc-400">End</span>
+                    <label className="flex items-center gap-2">
+                      <span className="w-8 shrink-0 text-[11px] text-zinc-400">End</span>
                       <input
                         type="range"
                         min="1"
@@ -540,22 +540,18 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       <button
                         type="button"
                         onClick={previewTrim}
-                        className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2 text-xs font-semibold text-zinc-100 hover:bg-surface-raised"
+                        className="flex min-h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 text-xs font-semibold text-zinc-100 hover:bg-surface-raised"
                       >
-                        <Play className="h-3.5 w-3.5" /> Play cropped part
+                        <Play className="h-3.5 w-3.5" /> Play crop
                       </button>
                       <button
                         type="button"
                         onClick={() => setTrim(0, musicDuration)}
-                        className="flex min-h-9 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-zinc-300 hover:bg-surface-raised"
+                        className="flex min-h-7 items-center justify-center rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-zinc-300 hover:bg-surface-raised"
                       >
-                        Use full music
+                        Full
                       </button>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-zinc-500">
-                      Only the cropped part loops under your voice. The mixed
-                      version is what plays on the home page too.
-                    </p>
                   </div>
                 )}
               </div>
