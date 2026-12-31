@@ -8,7 +8,7 @@ function decodeBase64(value: string): ArrayBuffer {
 }
 
 function encodeWav(audioBuffer: AudioBuffer): Blob {
-  const channelCount = 2;
+  const channelCount = 1;
   const bytesPerSample = 2;
   const frameCount = audioBuffer.length;
   const buffer = new ArrayBuffer(44 + frameCount * channelCount * bytesPerSample);
@@ -33,14 +33,16 @@ function encodeWav(audioBuffer: AudioBuffer): Blob {
   writeText(36, 'data');
   view.setUint32(40, frameCount * channelCount * bytesPerSample, true);
 
-  const channels = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
+  const left = audioBuffer.getChannelData(0);
+  const right =
+    audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : left;
   let offset = 44;
   for (let frame = 0; frame < frameCount; frame += 1) {
-    for (let channel = 0; channel < channelCount; channel += 1) {
-      const sample = Math.max(-1, Math.min(1, channels[channel][frame]));
-      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-      offset += bytesPerSample;
-    }
+    // Mono mixdown: half the upload size, same perceived result for
+    // voice + background music.
+    const sample = Math.max(-1, Math.min(1, (left[frame] + right[frame]) / 2));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    offset += bytesPerSample;
   }
 
   return new Blob([buffer], { type: 'audio/wav' });

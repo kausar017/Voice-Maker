@@ -301,12 +301,23 @@ export async function saveGenerationToCloud(input: {
   const blob = new Blob([bytes], { type: input.mimeType || "audio/wav" });
   const safeClientId = input.clientId.replace(/[^a-zA-Z0-9_-]/g, "");
   const audioPath = `${input.userId}/${safeClientId}.wav`;
-  const { error: uploadError } = await supabase.storage
-    .from("voices")
-    .upload(audioPath, blob, {
-      contentType: input.mimeType || "audio/wav",
-      upsert: true,
-    });
+  // Large WAV uploads can fail mid-multipart ("Unexpected end of
+  // multipart data"); retry a couple of times before giving up.
+  let uploadError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { error } = await supabase.storage
+      .from("voices")
+      .upload(audioPath, blob, {
+        contentType: input.mimeType || "audio/wav",
+        upsert: true,
+      });
+    if (!error) {
+      uploadError = null;
+      break;
+    }
+    uploadError = error;
+    await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+  }
   if (uploadError) throw uploadError;
   const { error } = await supabase.from("generations").upsert(
     {

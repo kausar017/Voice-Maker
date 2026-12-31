@@ -89,6 +89,7 @@ function Dashboard({ navigate }: DashboardProps) {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewStage, setReviewStage] = useState(0);
   const seenGenerationIds = useRef(new Set<string>());
+  const cloudSaveQueueRef = useRef(new Map<string, Promise<void>>());
   const syncedForUserRef = useRef<string | null>(null);
   const [localHistoryLoaded, setLocalHistoryLoaded] = useState(false);
   const [savingLocalId, setSavingLocalId] = useState<string | null>(null);
@@ -270,7 +271,10 @@ function Dashboard({ navigate }: DashboardProps) {
         if (isFirstReport) setGuestCount(incrementGuestGenerationCount());
         return;
       }
-      void (async () => {
+      // Serialize saves for the same generation: plain then music-mixed
+      // reports must not upload to the same storage path at the same time
+      // (that caused "Unexpected end of multipart data").
+      const runSave = async () => {
         try {
           await saveGenerationToCloud({
             userId: user.id,
@@ -303,7 +307,10 @@ function Dashboard({ navigate }: DashboardProps) {
             12000,
           );
         }
-      })();
+      };
+      const previous = cloudSaveQueueRef.current.get(seenKey) ?? Promise.resolve();
+      const queued = previous.then(runSave, runSave);
+      cloudSaveQueueRef.current.set(seenKey, queued);
     },
     [user, refreshCloudHistory, showToast, checkReviewPrompt],
   );
