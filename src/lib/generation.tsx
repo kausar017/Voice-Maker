@@ -228,6 +228,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
   // Music mixing runs here so leaving the studio mid-mix does not cancel it.
   const mixKeyRef = useRef<Record<string, string>>({});
+  const mixTimerRef = useRef<Record<string, number>>({});
   useEffect(() => {
     for (const [id, studio] of Object.entries(studios)) {
       const audio = studio.currentAudio;
@@ -259,6 +260,10 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       const trimStart = studio.musicTrimStart;
       const trimEnd = studio.musicTrimEnd;
       updateStudio(id, { isMixingAudio: true });
+      // Debounce: dragging crop/level sliders should not remix + re-upload
+      // on every tick. Wait until the user settles, then mix once.
+      window.clearTimeout(mixTimerRef.current[id]);
+      mixTimerRef.current[id] = window.setTimeout(() => {
       mixSpeechWithMusic(audio.base64, track.blob, volume / 100, trimStart, trimEnd)
         .then(async (mixedBlob) => {
           const url = URL.createObjectURL(mixedBlob);
@@ -286,6 +291,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
                 : "Could not mix this audio track.",
           });
         });
+      }, 800);
     }
   }, [studios, reportGenerated, updateStudio]);
 

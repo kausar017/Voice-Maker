@@ -18,6 +18,9 @@ interface AudioPlayerProps {
   title?: string;
   voiceName?: string;
   autoPlay?: boolean;
+  /** Autoplay only when this key changes (a new generation), not when the
+   * same audio is re-mixed with new music crop/level. */
+  autoPlayKey?: string | null;
 }
 
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({
@@ -27,6 +30,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   title = "Your audio will appear here",
   voiceName,
   autoPlay = true,
+  autoPlayKey = null,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -35,6 +39,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
   const [shared, setShared] = useState(false);
+  const lastAutoPlayKeyRef = useRef<string | null>(null);
   const hasAudio = Boolean(audioUrl || audioBase64);
 
   useEffect(() => {
@@ -51,7 +56,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
     audio.onloadedmetadata = () => {
       setDuration(audio.duration || 16);
-      if (autoPlay) {
+      const shouldAutoPlay =
+        autoPlay && autoPlayKey !== lastAutoPlayKeyRef.current;
+      if (shouldAutoPlay) {
+        lastAutoPlayKeyRef.current = autoPlayKey;
         audio
           .play()
           .then(() => setIsPlaying(true))
@@ -75,7 +83,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     return () => {
       audio.pause();
     };
-  }, [audioBase64, audioUrl, hasAudio, mimeType]);
+  }, [audioBase64, audioUrl, hasAudio, mimeType, autoPlay, autoPlayKey]);
 
   const togglePlay = () => {
     if (!audioRef.current) return;

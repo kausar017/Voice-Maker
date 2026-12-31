@@ -192,6 +192,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     musicDuration || Number.MAX_SAFE_INTEGER,
   );
   const setTrim = (start: number, end: number) => {
+    const preview = document.getElementById(
+      `${idPrefix}-music-preview`,
+    ) as HTMLAudioElement | null;
+    preview?.pause();
     const safeStart = Math.max(0, Math.min(start, Math.max(0, end - 1)));
     const safeEnd = Math.min(
       musicDuration || end,
@@ -759,6 +763,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             : undefined
         }
         autoPlay={true}
+        autoPlayKey={currentAudio?.id ?? null}
       />
 
       {/* Export package: script + estimated subtitles for video making */}
