@@ -106,6 +106,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     musicError,
   } = studio;
   const [isBrowserSpeaking, setIsBrowserSpeaking] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
   const setInputText = (value: string | ((prev: string) => string)) =>
     updateStudio(idPrefix, (prev) => ({
       inputText: typeof value === "function" ? value(prev.inputText) : value,
@@ -387,13 +388,26 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             className="space-y-2 rounded-2xl border border-line bg-surface p-3 shadow-md"
             aria-labelledby={`${idPrefix}-background-music-heading`}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Music2 className="h-4 w-4 text-zinc-400" />
-                <h2 id={`${idPrefix}-background-music-heading`}>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMusicOpen((open) => !open)}
+                aria-expanded={musicOpen}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-white"
+              >
+                <Music2 className="h-4 w-4 shrink-0 text-zinc-400" />
+                <h2 id={`${idPrefix}-background-music-heading`} className="shrink-0">
                   Background Music
                 </h2>
-              </div>
+                {backgroundTrack && !musicOpen && (
+                  <span className="min-w-0 truncate text-[11px] font-normal text-zinc-400">
+                    {backgroundTrack.name} · {musicVolume}%
+                  </span>
+                )}
+                <ChevronDown
+                  className={`ml-auto h-4 w-4 shrink-0 text-zinc-400 transition-transform ${musicOpen ? "rotate-180" : ""}`}
+                />
+              </button>
               {backgroundTrack && (
                 <button
                   type="button"
@@ -407,6 +421,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               )}
             </div>
 
+            {musicOpen && (
+              <>
             <div
               className="grid grid-cols-2 rounded-xl border border-line-strong bg-panel p-1"
               role="group"
@@ -587,6 +603,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <p role="alert" className="text-xs text-rose-300">
                 {musicError}
               </p>
+            )}
+              </>
             )}
           </section>
         </div>
