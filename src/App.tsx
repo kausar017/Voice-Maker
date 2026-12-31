@@ -259,13 +259,15 @@ function Dashboard({ navigate }: DashboardProps) {
         console.error("Could not save audio history:", error);
       });
       // VoiceStudio may report the same generation more than once (plain,
-      // then music-mixed). Count and upload only the first report.
+      // then music-mixed, or a new music crop/level). Count guest usage and
+      // review prompts only once, but ALWAYS upload the latest version so
+      // the home page plays the music-mixed audio, not the plain voice.
       const seenKey = `${user?.id ?? "guest"}:${item.id}`;
-      if (seenGenerationIds.current.has(seenKey)) return;
+      const isFirstReport = !seenGenerationIds.current.has(seenKey);
       seenGenerationIds.current.add(seenKey);
 
       if (!user) {
-        setGuestCount(incrementGuestGenerationCount());
+        if (isFirstReport) setGuestCount(incrementGuestGenerationCount());
         return;
       }
       void (async () => {
@@ -283,10 +285,12 @@ function Dashboard({ navigate }: DashboardProps) {
           await refreshCloudHistory();
           showToast(
             "success",
-            "Saved to History and shown on the home page. Make it Private in History anytime.",
+            isFirstReport
+              ? "Saved to History and shown on the home page. Make it Private in History anytime."
+              : "Updated version with background music saved — the home page now plays this version.",
             10000,
           );
-          await checkReviewPrompt();
+          if (isFirstReport) await checkReviewPrompt();
         } catch (error) {
           console.error("Could not save voice to cloud:", error);
           const detail =

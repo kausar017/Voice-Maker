@@ -26,6 +26,7 @@ export interface BackgroundTrack {
   name: string;
   mimeType: string;
   url: string;
+  duration?: number;
 }
 
 export interface CurrentAudio {
@@ -44,6 +45,8 @@ export interface StudioState {
   musicMode: "ai" | "upload";
   musicPrompt: string;
   musicVolume: number;
+  musicTrimStart: number;
+  musicTrimEnd: number | null;
   backgroundTrack: BackgroundTrack | null;
   mixedAudioUrl: string | null;
   isGeneratingMusic: boolean;
@@ -73,6 +76,8 @@ function loadStudio(id: string): StudioState {
     musicPrompt:
       "Soft cinematic piano and warm ambient strings, calm and unobtrusive",
     musicVolume: 18,
+    musicTrimStart: 0,
+    musicTrimEnd: null,
     backgroundTrack: null,
     mixedAudioUrl: null,
     isGeneratingMusic: false,
@@ -246,13 +251,15 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         }
         continue;
       }
-      const key = `${audio.id}:${studio.backgroundTrack.name}:${studio.musicVolume}`;
+      const key = `${audio.id}:${studio.backgroundTrack.name}:${studio.musicVolume}:${studio.musicTrimStart}:${studio.musicTrimEnd ?? "full"}`;
       if (mixKeyRef.current[id] === key) continue;
       mixKeyRef.current[id] = key;
       const track = studio.backgroundTrack;
       const volume = studio.musicVolume;
+      const trimStart = studio.musicTrimStart;
+      const trimEnd = studio.musicTrimEnd;
       updateStudio(id, { isMixingAudio: true });
-      mixSpeechWithMusic(audio.base64, track.blob, volume / 100)
+      mixSpeechWithMusic(audio.base64, track.blob, volume / 100, trimStart, trimEnd)
         .then(async (mixedBlob) => {
           const url = URL.createObjectURL(mixedBlob);
           const mixedBase64 = await audioBlobToBase64(mixedBlob);

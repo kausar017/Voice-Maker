@@ -49,7 +49,9 @@ function encodeWav(audioBuffer: AudioBuffer): Blob {
 export async function mixSpeechWithMusic(
   speechBase64: string,
   music: Blob,
-  musicVolume: number
+  musicVolume: number,
+  trimStart = 0,
+  trimEnd?: number | null
 ): Promise<Blob> {
   const decoder = new AudioContext();
 
@@ -70,11 +72,17 @@ export async function mixSpeechWithMusic(
     const musicSource = offline.createBufferSource();
     musicSource.buffer = musicBuffer;
     musicSource.loop = true;
+    const safeStart = Math.max(0, Math.min(trimStart, Math.max(0, musicBuffer.duration - 0.1)));
+    const safeEnd = trimEnd && trimEnd > safeStart
+      ? Math.min(trimEnd, musicBuffer.duration)
+      : musicBuffer.duration;
+    musicSource.loopStart = safeStart;
+    musicSource.loopEnd = safeEnd;
     const gain = offline.createGain();
     gain.gain.setValueAtTime(Math.max(0, Math.min(1, musicVolume)), 0);
     musicSource.connect(gain);
     gain.connect(offline.destination);
-    musicSource.start(0);
+    musicSource.start(0, safeStart);
 
     return encodeWav(await offline.startRendering());
   } finally {

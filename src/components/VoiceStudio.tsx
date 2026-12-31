@@ -13,6 +13,8 @@ import {
   ChevronDown,
   FileText,
   Captions,
+  Scissors,
+  Play,
 } from "lucide-react";
 import {
   VOICE_EXPRESSIONS,
@@ -95,6 +97,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     musicMode,
     musicPrompt,
     musicVolume,
+    musicTrimStart,
+    musicTrimEnd,
     backgroundTrack,
     mixedAudioUrl,
     isGeneratingMusic,
@@ -152,15 +156,67 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     mimeType: string,
   ) => {
     if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url);
+    const url = URL.createObjectURL(blob);
     updateStudio(idPrefix, {
-      backgroundTrack: {
-        blob,
-        name,
-        mimeType,
-        url: URL.createObjectURL(blob),
-      },
+      backgroundTrack: { blob, name, mimeType, url },
+      musicTrimStart: 0,
+      musicTrimEnd: null,
+      mixedAudioUrl: null,
     });
+    // Load duration so the crop sliders know the full length.
+    const probe = new Audio();
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      if (Number.isFinite(probe.duration) && probe.duration > 0) {
+        updateStudio(idPrefix, (prev) =>
+          prev.backgroundTrack?.url === url
+            ? {
+                backgroundTrack: {
+                  ...prev.backgroundTrack,
+                  duration: probe.duration,
+                },
+                musicTrimEnd: prev.musicTrimEnd ?? probe.duration,
+              }
+            : {},
+        );
+      }
+    };
+    probe.src = url;
     setMusicError(null);
+  };
+
+  const musicDuration = backgroundTrack?.duration ?? 0;
+  const trimStart = Math.min(musicTrimStart, Math.max(0, musicDuration - 1));
+  const trimEnd = Math.min(
+    musicTrimEnd ?? musicDuration,
+    musicDuration || Number.MAX_SAFE_INTEGER,
+  );
+  const setTrim = (start: number, end: number) => {
+    const safeStart = Math.max(0, Math.min(start, Math.max(0, end - 1)));
+    const safeEnd = Math.min(
+      musicDuration || end,
+      Math.max(end, safeStart + 1),
+    );
+    updateStudio(idPrefix, {
+      musicTrimStart: safeStart,
+      musicTrimEnd: safeEnd,
+    });
+  };
+  const previewTrim = () => {
+    if (!backgroundTrack) return;
+    const player = document.getElementById(
+      `${idPrefix}-music-preview`,
+    ) as HTMLAudioElement | null;
+    if (!player) return;
+    player.currentTime = trimStart;
+    void player.play();
+    const stopAtEnd = () => {
+      if (player.currentTime >= trimEnd) {
+        player.pause();
+        player.removeEventListener("timeupdate", stopAtEnd);
+      }
+    };
+    player.addEventListener("timeupdate", stopAtEnd);
   };
 
   const handleMusicUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -337,7 +393,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               {backgroundTrack && (
                 <button
                   type="button"
-                  onClick={() => { if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url); updateStudio(idPrefix, { backgroundTrack: null, mixedAudioUrl: null }); }}
+                  onClick={() => { if (backgroundTrack) URL.revokeObjectURL(backgroundTrack.url); updateStudio(idPrefix, { backgroundTrack: null, mixedAudioUrl: null, musicTrimStart: 0, musicTrimEnd: null }); }}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
                   title="Remove background music"
                   aria-label="Remove background music"
@@ -432,11 +488,72 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   {backgroundTrack.name}
                 </div>
                 <audio
+                  id={`${idPrefix}-music-preview`}
                   controls
                   preload="metadata"
                   src={backgroundTrack.url}
                   className="h-9 w-full"
                 />
+                {musicDuration > 1 && (
+                  <div className="space-y-2 border-t border-line pt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
+                        <Scissors className="h-3.5 w-3.5 text-zinc-400" />
+                        Crop music — use only this part
+                      </span>
+                      <span className="font-mono text-[11px] text-zinc-400">
+                        {formatDuration(trimStart)} – {formatDuration(trimEnd)}
+                        {" "}({formatDuration(Math.max(0, trimEnd - trimStart))})
+                      </span>
+                    </div>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-zinc-400">Start</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max={Math.max(0, musicDuration - 1)}
+                        step="0.1"
+                        value={trimStart}
+                        onChange={(e) => setTrim(Number(e.target.value), trimEnd)}
+                        className="h-2 w-full cursor-pointer accent-accent"
+                        aria-label="Music crop start"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-zinc-400">End</span>
+                      <input
+                        type="range"
+                        min="1"
+                        max={musicDuration}
+                        step="0.1"
+                        value={trimEnd}
+                        onChange={(e) => setTrim(trimStart, Number(e.target.value))}
+                        className="h-2 w-full cursor-pointer accent-accent"
+                        aria-label="Music crop end"
+                      />
+                    </label>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={previewTrim}
+                        className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2 text-xs font-semibold text-zinc-100 hover:bg-surface-raised"
+                      >
+                        <Play className="h-3.5 w-3.5" /> Play cropped part
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTrim(0, musicDuration)}
+                        className="flex min-h-9 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-zinc-300 hover:bg-surface-raised"
+                      >
+                        Use full music
+                      </button>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-zinc-500">
+                      Only the cropped part loops under your voice. The mixed
+                      version is what plays on the home page too.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
