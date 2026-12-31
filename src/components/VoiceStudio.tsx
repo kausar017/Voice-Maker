@@ -385,7 +385,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           </div>
 
           <section
-            className="space-y-2 rounded-2xl border border-line bg-surface p-3 shadow-md"
+            className="relative rounded-2xl border border-line bg-surface p-3 shadow-md"
             aria-labelledby={`${idPrefix}-background-music-heading`}
           >
             <div className="flex items-center gap-2">
@@ -399,11 +399,11 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 <h2 id={`${idPrefix}-background-music-heading`} className="shrink-0">
                   Background Music
                 </h2>
-                {backgroundTrack && !musicOpen && (
-                  <span className="min-w-0 truncate text-[11px] font-normal text-zinc-400">
-                    {backgroundTrack.name} · {musicVolume}%
-                  </span>
-                )}
+                <span className="min-w-0 flex-1 truncate rounded-md border border-line-strong bg-panel px-2 py-1 text-center text-[11px] font-normal text-zinc-300">
+                  {backgroundTrack
+                    ? `${backgroundTrack.name} · ${musicVolume}%`
+                    : "Add music"}
+                </span>
                 <ChevronDown
                   className={`ml-auto h-4 w-4 shrink-0 text-zinc-400 transition-transform ${musicOpen ? "rotate-180" : ""}`}
                 />
@@ -423,6 +423,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
             {musicOpen && (
               <>
+              <button
+                type="button"
+                aria-label="Close background music controls"
+                onClick={() => setMusicOpen(false)}
+                className="fixed inset-0 z-40 cursor-default bg-black/40"
+              />
+              <div className="absolute inset-x-0 top-full z-50 mt-2 space-y-2 rounded-2xl border border-line-strong bg-surface p-3 shadow-2xl">
             <div
               className="grid grid-cols-2 rounded-xl border border-line-strong bg-panel p-1"
               role="group"
@@ -604,6 +611,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 {musicError}
               </p>
             )}
+              </div>
               </>
             )}
           </section>
